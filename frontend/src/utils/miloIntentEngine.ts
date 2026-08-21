@@ -1,5 +1,6 @@
 import { Ride, CommuteRequest, Employee, RideProposal } from "@/context/StateContext";
 import { findSmartMatchesForDriver } from "@/utils/routeMatching";
+import { parseRideDateTimeToMs } from "@/utils/dateUtils";
 
 export type MiloIntent =
   | "FIND_RIDE"
@@ -308,13 +309,31 @@ export const runMiloConversationalEngine = (
 
   // 5. MY_RIDES Intent Processing
   if (updatedState.intent === "MY_RIDES") {
-    const myRidesList = rides.filter(
-      r => (r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
-    );
+    const nowMs = Date.now() - 2 * 3600 * 1000; // Allow 2h buffer after departure time
 
-    const myRequestsList = commuteRequests.filter(
-      cr => cr.requesterId === currentUser.id && cr.status !== "Cancelled" && cr.status !== "Completed"
-    );
+    // Filter active rides (where user is Host or Passenger) and departure time is in future/active
+    const myRidesList = rides.filter(r => {
+      const isUserInvolved = r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id);
+      const isActiveStatus = r.status === "Published" || r.status === "Created" || r.status === "Started";
+      const rideMs = parseRideDateTimeToMs(r.rideDate, r.departureTime);
+      return isUserInvolved && isActiveStatus && (rideMs === 0 || rideMs >= nowMs);
+    }).sort((a, b) => {
+      const timeA = parseRideDateTimeToMs(a.rideDate, a.departureTime);
+      const timeB = parseRideDateTimeToMs(b.rideDate, b.departureTime);
+      return timeA - timeB; // Earliest upcoming ride first
+    });
+
+    // Filter ONLY pending pickup requests (exclude matched/rejected/expired/cancelled requests)
+    const myRequestsList = commuteRequests.filter(cr => {
+      const isRequester = cr.requesterId === currentUser.id;
+      const isPending = cr.status === "Pending";
+      const reqMs = parseRideDateTimeToMs(cr.rideDate, cr.desiredTime);
+      return isRequester && isPending && (reqMs === 0 || reqMs >= nowMs);
+    }).sort((a, b) => {
+      const timeA = parseRideDateTimeToMs(a.rideDate, a.desiredTime);
+      const timeB = parseRideDateTimeToMs(b.rideDate, b.desiredTime);
+      return timeA - timeB; // Earliest upcoming request first
+    });
 
     const totalUpcoming = myRidesList.length + myRequestsList.length;
 

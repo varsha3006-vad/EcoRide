@@ -430,41 +430,44 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                             return (
                               <div
                                 key={rideItem.id}
-                                className="bg-slate-950/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl"
+                                className={`bg-slate-950/95 border-2 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl relative ${
+                                  isHost ? "border-cyan-500/50" : "border-emerald-500/50"
+                                }`}
                               >
-                                <div className="flex items-center justify-between border-b border-slate-800 pb-2 flex-wrap gap-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-base">{isHost ? "🚘" : "👤"}</span>
+                                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 flex-wrap gap-2">
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="text-xl">{isHost ? "🚘" : "👤"}</span>
                                     <div>
                                       <p className="font-extrabold text-white text-xs sm:text-sm">
-                                        {isHost ? "You (Host Driver)" : `Host: ${rideItem.hostName}`}
+                                        {isHost ? "You are Driving" : `Driver: ${rideItem.hostName}`}
                                       </p>
-                                      <p className="text-[10px] text-slate-400">
-                                        {isHost ? `${rideItem.vehicleType} • ${rideItem.vehiclePlate || "EV-770"}` : (rideItem.hostDept || "Corporate Colleague")}
+                                      <p className="text-[10px] text-slate-400 font-medium">
+                                        {isHost ? `${rideItem.vehicleType} (${rideItem.vehicleModel || "Vehicle"} • ${rideItem.vehiclePlate || "EV-770"})` : (rideItem.hostDept || "Corporate Colleague")}
                                       </p>
                                     </div>
                                   </div>
 
-                                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                                  {/* Prominent Host vs Passenger Marker */}
+                                  <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border shadow-md flex items-center gap-1 ${
                                     isHost 
-                                      ? "bg-cyan-500/20 text-cyan-400 border-cyan-500/40" 
-                                      : "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
+                                      ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/60" 
+                                      : "bg-emerald-500/20 text-emerald-300 border-emerald-500/60"
                                   }`}>
-                                    {isHost ? "🚘 Hosting Ride" : "👤 Co-Commuter"}
+                                    {isHost ? "🚘 HOST DRIVER" : "👤 PASSENGER"}
                                   </span>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
-                                  <div><span className="text-slate-500 font-bold">Route:</span> {rideItem.pickup} → {rideItem.destination}</div>
-                                  <div><span className="text-slate-500 font-bold">Departure:</span> {rideItem.departureTime} ({rideItem.rideDate || "Today"})</div>
+                                  <div><span className="text-slate-500 font-bold">Route:</span> <span className="font-semibold text-white">{rideItem.pickup} → {rideItem.destination}</span></div>
+                                  <div><span className="text-slate-500 font-bold">Date &amp; Time:</span> <span className="font-bold text-cyan-400">{rideItem.rideDate || "Today"} at {rideItem.departureTime}</span></div>
                                   <div><span className="text-slate-500 font-bold">Pickup Point:</span> {rideItem.pickup}</div>
-                                  <div><span className="text-slate-500 font-bold">Status:</span> <span className="text-emerald-400 font-bold">{rideItem.status}</span></div>
+                                  <div><span className="text-slate-500 font-bold">Status:</span> <span className="text-emerald-400 font-bold">🟢 {rideItem.status}</span></div>
                                 </div>
 
                                 {!isHost && (
-                                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2 flex items-center justify-between">
-                                    <span className="text-[11px] text-slate-400 font-medium">Your Boarding PIN:</span>
-                                    <span className="font-mono font-black text-cyan-400 text-xs tracking-widest bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
+                                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                                    <span className="text-xs text-slate-300 font-medium">Your 4-Digit Boarding PIN:</span>
+                                    <span className="font-mono font-black text-cyan-300 text-sm tracking-widest bg-cyan-500/20 px-3 py-1 rounded-lg border border-cyan-500/40 shadow-inner">
                                       {pin}
                                     </span>
                                   </div>
@@ -474,14 +477,14 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                                   <button
                                     type="button"
                                     onClick={() => handleCancelRideAction(rideItem.id)}
-                                    className="flex-1 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold text-xs rounded-xl cursor-pointer transition-all"
+                                    className="flex-1 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold text-xs rounded-xl cursor-pointer transition-all active:scale-95"
                                   >
                                     Cancel Ride
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleSend("SOS emergency help")}
-                                    className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                                    className="px-3.5 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
                                   >
                                     Share SOS
                                   </button>
@@ -493,21 +496,21 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                           {(msg.actionCard.data.requests || []).map((reqItem: CommuteRequest) => (
                             <div
                               key={reqItem.id}
-                              className="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-4 space-y-2 text-xs text-slate-200 shadow-xl"
+                              className="bg-slate-950/95 border-2 border-amber-500/50 rounded-2xl p-4 space-y-2.5 text-xs text-slate-200 shadow-2xl"
                             >
                               <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                                <span className="font-extrabold text-amber-400 text-xs flex items-center gap-1.5">
+                                <span className="font-extrabold text-amber-300 text-xs flex items-center gap-1.5">
                                   📍 Active Pickup Request
                                 </span>
-                                <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">
-                                  {reqItem.status}
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/60 shadow-md">
+                                  📍 PICKUP REQUEST
                                 </span>
                               </div>
                               <p className="text-xs text-slate-300">
-                                <span className="text-slate-500 font-bold">Route:</span> {reqItem.pickup} → {reqItem.destination}
+                                <span className="text-slate-500 font-bold">Route:</span> <span className="font-semibold text-white">{reqItem.pickup} → {reqItem.destination}</span>
                               </p>
                               <p className="text-xs text-slate-300">
-                                <span className="text-slate-500 font-bold">Time:</span> {reqItem.desiredTime} ({reqItem.rideDate || "Today"})
+                                <span className="text-slate-500 font-bold">Requested Time:</span> <span className="font-bold text-amber-400">{reqItem.rideDate || "Today"} at {reqItem.desiredTime}</span>
                               </p>
                             </div>
                           ))}
