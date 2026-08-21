@@ -86,7 +86,7 @@ export const extractMiloSlots = (query: string, currentState: MiloSessionState):
     newState.intent = "FIND_RIDE";
   } else if (q.includes("offer") || q.includes("driving") || q.includes("publish") || q.includes("give a ride") || q.includes("post a ride")) {
     newState.intent = "OFFER_RIDE";
-  } else if (q.includes("my rides") || q.includes("upcoming") || q.includes("my trips") || q.includes("today's rides") || q.includes("tomorrow's rides")) {
+  } else if (q.includes("my ride") || q.includes("my rides") || q.includes("upcoming") || q.includes("my schedule") || q.includes("my bookings") || q.includes("my trips") || q.includes("today's rides") || q.includes("tomorrow's rides") || q.includes("active rides")) {
     newState.intent = "MY_RIDES";
   } else if (q.includes("history") || q.includes("previous") || q.includes("past rides")) {
     newState.intent = "HISTORY";
@@ -309,10 +309,16 @@ export const runMiloConversationalEngine = (
   // 5. MY_RIDES Intent Processing
   if (updatedState.intent === "MY_RIDES") {
     const myRidesList = rides.filter(
-      r => (r.hostId === currentUser.id || r.passengers.includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
+      r => (r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
     );
 
-    if (myRidesList.length === 0) {
+    const myRequestsList = commuteRequests.filter(
+      cr => cr.requesterId === currentUser.id && cr.status !== "Cancelled" && cr.status !== "Completed"
+    );
+
+    const totalUpcoming = myRidesList.length + myRequestsList.length;
+
+    if (totalUpcoming === 0) {
       return {
         text: "🤖 You currently have no active upcoming rides scheduled.\n\nWould you like to **Find a Ride** or **Offer a Ride**?",
         updatedState,
@@ -321,13 +327,13 @@ export const runMiloConversationalEngine = (
     }
 
     return {
-      text: `🤖 Here are your upcoming active rides (${myRidesList.length}):`,
+      text: `🤖 Here is your upcoming active ride schedule (${totalUpcoming}):`,
       updatedState,
       actionCard: {
         type: "MY_RIDES_LIST",
-        data: { rides: myRidesList }
+        data: { rides: myRidesList, requests: myRequestsList }
       },
-      suggestedPrompts: ["🚗 Find another Ride", "➕ Offer a Ride"]
+      suggestedPrompts: ["🚗 Find another Ride", "➕ Offer a Ride", "🛡️ Safety Policy"]
     };
   }
 
