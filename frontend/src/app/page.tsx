@@ -406,6 +406,13 @@ export default function HomePage() {
   const [activeMobileTab, setActiveMobileTab] = useState<"find_offer" | "my_rides" | "colleagues" | "my_requests">("my_rides");
   const [isRequestHistoryOpen, setIsRequestHistoryOpen] = useState(false);
 
+  // Tab switch handler: clears any open wizard screen and transitions directly to target tab
+  const handleTabSwitch = (tab: "find_offer" | "my_rides" | "colleagues" | "my_requests") => {
+    setActiveWizard(null);
+    setActiveMobileTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   // Search filter states
   const [searchPickup, setSearchPickup] = useState("");
   const [searchDest, setSearchDest] = useState("");
@@ -4683,10 +4690,7 @@ export default function HomePage() {
         {/* Tab 1: Find & Offer */}
         <button
           type="button"
-          onClick={() => {
-            setActiveMobileTab("find_offer");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
+          onClick={() => handleTabSwitch("find_offer")}
           className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer ${
             activeMobileTab === "find_offer"
               ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
@@ -4700,10 +4704,7 @@ export default function HomePage() {
         {/* Tab 2: My Rides */}
         <button
           type="button"
-          onClick={() => {
-            setActiveMobileTab("my_rides");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
+          onClick={() => handleTabSwitch("my_rides")}
           className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
             activeMobileTab === "my_rides"
               ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
@@ -4722,10 +4723,7 @@ export default function HomePage() {
         {/* Tab 3: Colleague Pickups */}
         <button
           type="button"
-          onClick={() => {
-            setActiveMobileTab("colleagues");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
+          onClick={() => handleTabSwitch("colleagues")}
           className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
             activeMobileTab === "colleagues"
               ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
@@ -4744,10 +4742,7 @@ export default function HomePage() {
         {/* Tab 4: My Requests */}
         <button
           type="button"
-          onClick={() => {
-            setActiveMobileTab("my_requests");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
+          onClick={() => handleTabSwitch("my_requests")}
           className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
             activeMobileTab === "my_requests"
               ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
