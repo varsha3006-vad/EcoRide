@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAppState, Ride, CommuteRequest } from "@/context/StateContext";
 import { processMiloQuery, MiloMessage, MILO_INITIAL_PROMPTS } from "@/utils/miloAiEngine";
-import { Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin } from "lucide-react";
+import { Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 
 export const MiloChatAssistant: React.FC = () => {
@@ -11,11 +11,15 @@ export const MiloChatAssistant: React.FC = () => {
 
   const [inputQuery, setInputQuery] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
   const [messages, setMessages] = useState<MiloMessage[]>([
     {
       id: "milo-welcome",
       sender: "milo",
-      text: `👋 Hi **${currentUser.name}**! I'm **MILO**, your EcoRide AI Assistant.\n\nHow can I assist your green commute today? You can search for rides, check carbon savings, query safety terms, or pick a suggestion below!`,
+      text: `👋 Hi **${currentUser.name}**! I'm **MILO**, your EcoRide Speaking AI Assistant.\n\nHow can I assist your green commute today? Click the microphone 🎙️ to talk or pick a suggestion below!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       suggestedPrompts: MILO_INITIAL_PROMPTS
     }
@@ -30,6 +34,82 @@ export const MiloChatAssistant: React.FC = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages, isTyping]);
+
+  // Clean text and synthesize AI voice output
+  const speakText = (text: string) => {
+    if (!isVoiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    try {
+      window.speechSynthesis.cancel();
+
+      const plainText = text
+        .replace(/[*_#`~]/g, "")
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, "$1")
+        .replace(/🤖|⚡|🌿|🏆|🌲|🚗|📍|🛡️|👩|🚨|🔢|💼|👋|💬/g, "");
+
+      const utterance = new SpeechSynthesisUtterance(plainText);
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.lang = "en-US";
+
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      console.warn("Speech synthesis failed:", e);
+    }
+  };
+
+  // Start speech-to-text microphone listening
+  const startListening = () => {
+    if (typeof window === "undefined") return;
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Voice speech recognition is not supported in this browser. Please use Google Chrome, Microsoft Edge, or Apple Safari.");
+      return;
+    }
+
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = "en-US";
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setIsListening(false);
+        if (transcript) {
+          handleSend(transcript);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn("Speech recognition error:", event.error);
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognition.start();
+    } catch (e) {
+      console.warn("Failed to start speech recognition:", e);
+      setIsListening(false);
+    }
+  };
 
   const handleSend = (textToSend?: string) => {
     const query = textToSend || inputQuery;
@@ -58,11 +138,12 @@ export const MiloChatAssistant: React.FC = () => {
       );
       setMessages(prev => [...prev, miloReply]);
       setIsTyping(false);
+      speakText(miloReply.text);
     }, 600);
   };
 
   return (
-    <div className="w-full bg-slate-900/90 dark:bg-slate-950/90 rounded-3xl border border-slate-800/90 shadow-2xl overflow-hidden backdrop-blur-xl flex flex-col h-[520px] relative select-none">
+    <div className="w-full bg-slate-900/90 dark:bg-slate-950/90 rounded-3xl border border-slate-800/90 shadow-2xl overflow-hidden backdrop-blur-xl flex flex-col h-[540px] relative select-none">
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/40 p-4 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -76,20 +157,40 @@ export const MiloChatAssistant: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-extrabold text-white text-base tracking-wide flex items-center gap-1.5">
-                MILO AI Assistant
+                MILO AI Voice Assistant
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1">
-                <Sparkles className="h-2.5 w-2.5" /> v1.3.1 Active
+                <Sparkles className="h-2.5 w-2.5" /> 🎙️ Speaking AI
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-medium">Smart Conversational Commute &amp; ESG Engine</p>
+            <p className="text-xs text-slate-400 font-medium">Smart 2-Way Voice Commute Engine</p>
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider px-2.5 py-1 bg-slate-800/80 rounded-xl border border-slate-700/50">
-            Corporate ID Verified 🛡️
-          </span>
+        {/* Header Voice Audio Controls */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (isVoiceEnabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+              }
+              setIsVoiceEnabled(!isVoiceEnabled);
+            }}
+            className={`px-2.5 py-1 rounded-xl border text-[10px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              isVoiceEnabled
+                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
+                : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-750"
+            }`}
+            title={isVoiceEnabled ? "AI Voice Output Enabled" : "AI Voice Muted"}
+          >
+            {isVoiceEnabled ? (
+              <Volume2 className={`h-3.5 w-3.5 ${isSpeaking ? "animate-bounce text-emerald-400" : ""}`} />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">{isVoiceEnabled ? "Voice On" : "Muted"}</span>
+          </button>
         </div>
       </div>
 
@@ -111,13 +212,23 @@ export const MiloChatAssistant: React.FC = () => {
               <div className={`max-w-[85%] sm:max-w-[75%] space-y-2`}>
                 {/* Bubble Container */}
                 <div
-                  className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-lg ${
+                  className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-lg relative ${
                     isMilo
                       ? "bg-slate-800/90 text-slate-100 border border-slate-700/70 rounded-tl-sm"
                       : "bg-gradient-to-r from-brand-green-600 to-emerald-600 text-white font-medium rounded-tr-sm"
                   }`}
                 >
                   <p className="whitespace-pre-line">{msg.text}</p>
+                  {isMilo && isVoiceEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => speakText(msg.text)}
+                      className="absolute top-2 right-2 p-1 text-slate-400 hover:text-emerald-400 transition-colors cursor-pointer"
+                      title="Replay Voice Speech"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Interactive Action Cards */}
@@ -265,13 +376,28 @@ export const MiloChatAssistant: React.FC = () => {
           }}
           className="flex items-center gap-2"
         >
+          {/* Microphone Speech-to-Text Button */}
+          <button
+            type="button"
+            onClick={startListening}
+            className={`h-10 w-10 rounded-2xl flex items-center justify-center transition-all cursor-pointer active:scale-95 flex-shrink-0 shadow-lg ${
+              isListening
+                ? "bg-rose-600 text-white animate-pulse border-2 border-rose-400"
+                : "bg-slate-800 hover:bg-slate-750 text-slate-300 border border-slate-700"
+            }`}
+            title={isListening ? "Listening... Speak your query" : "Click to speak via Microphone"}
+          >
+            {isListening ? <MicOff className="h-4 w-4 text-white animate-spin" /> : <Mic className="h-4 w-4 text-cyan-400" />}
+          </button>
+
           <input
             type="text"
             value={inputQuery}
             onChange={(e) => setInputQuery(e.target.value)}
-            placeholder="Ask MILO about rides, ESG savings, or safety terms..."
+            placeholder={isListening ? "Listening... speak now 🎙️" : "Speak 🎙️ or type your commute query..."}
             className="flex-1 bg-slate-950 border border-slate-800 focus:border-cyan-500/80 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
           />
+
           <button
             type="submit"
             disabled={!inputQuery.trim()}
