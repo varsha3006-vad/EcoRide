@@ -4882,106 +4882,108 @@ export default function HomePage() {
       </footer>
 
       {/* Mobile App-Style Bottom Navigation Bar (sm:hidden) */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-xl shadow-2xl px-2 py-1.5 flex items-center justify-around sm:hidden">
-        {/* Tab 1: Find & Offer */}
-        <button
-          type="button"
-          onClick={() => handleTabSwitch("find_offer")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer ${
-            activeMobileTab === "find_offer"
-              ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
-              : "text-slate-500 dark:text-slate-400 font-medium"
-          }`}
-        >
-          <Car className={`h-5 w-5 ${activeMobileTab === "find_offer" ? "scale-110" : ""}`} />
-          <span className="text-[9px]">Find & Offer</span>
-        </button>
+      {!activeWizard && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-xl shadow-2xl px-2 py-1.5 flex items-center justify-around sm:hidden">
+          {/* Tab 1: Find & Offer */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("find_offer")}
+            className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer ${
+              activeMobileTab === "find_offer"
+                ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
+                : "text-slate-500 dark:text-slate-400 font-medium"
+            }`}
+          >
+            <Car className={`h-5 w-5 ${activeMobileTab === "find_offer" ? "scale-110" : ""}`} />
+            <span className="text-[9px]">Find & Offer</span>
+          </button>
 
-        {/* Tab 2: My Rides */}
-        <button
-          type="button"
-          onClick={() => handleTabSwitch("my_rides")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
-            activeMobileTab === "my_rides"
-              ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
-              : "text-slate-500 dark:text-slate-400 font-medium"
-          }`}
-        >
-          <Calendar className={`h-5 w-5 ${activeMobileTab === "my_rides" ? "scale-110" : ""}`} />
-          <span className="text-[9px]">My Rides</span>
-          {myUpcomingTrips.length > 0 && (
-            <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-brand-green-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
-              {myUpcomingTrips.length}
-            </span>
-          )}
-        </button>
-
-        {/* Tab 3: MILO */}
-        <button
-          type="button"
-          onClick={() => handleTabSwitch("ai_matches")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
-            activeMobileTab === "ai_matches"
-              ? "text-cyan-500 dark:text-cyan-400 font-extrabold"
-              : "text-slate-500 dark:text-slate-400 font-medium"
-          }`}
-        >
-          <Cpu className={`h-5 w-5 ${activeMobileTab === "ai_matches" ? "scale-110 text-cyan-400 animate-pulse" : ""}`} />
-          <span className="text-[9px]">MILO</span>
-          {totalAiMatchesCount > 0 && (
-            <span className="absolute -top-0.5 right-1 h-4 min-w-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-black flex items-center justify-center shadow-md animate-bounce">
-              {totalAiMatchesCount}
-            </span>
-          )}
-        </button>
-
-        {/* Tab 4: Colleague Pickups */}
-        <button
-          type="button"
-          onClick={() => handleTabSwitch("colleagues")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
-            activeMobileTab === "colleagues"
-              ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
-              : "text-slate-500 dark:text-slate-400 font-medium"
-          }`}
-        >
-          <Users className={`h-5 w-5 ${activeMobileTab === "colleagues" ? "scale-110" : ""}`} />
-          <span className="text-[9px]">Colleagues</span>
-          {commuteRequests.filter(c => c.status === "Pending" && c.requesterId !== currentUser?.id).length > 0 && (
-            <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
-              {commuteRequests.filter(c => c.status === "Pending" && c.requesterId !== currentUser?.id).length}
-            </span>
-          )}
-        </button>
-
-        {/* Tab 4: My Requests */}
-        <button
-          type="button"
-          onClick={() => handleTabSwitch("my_requests")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
-            activeMobileTab === "my_requests"
-              ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
-              : "text-slate-500 dark:text-slate-400 font-medium"
-          }`}
-        >
-          <Clock className={`h-5 w-5 ${activeMobileTab === "my_requests" ? "scale-110" : ""}`} />
-          <span className="text-[9px]">My Requests</span>
-          {(() => {
-            const incomingCount = requests.filter(r => {
-              const rd = rides.find(tr => tr.id === r.rideId);
-              return rd && isUserHost(rd) && r.status === "Pending";
-            }).length;
-            const outgoingCount = requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length + commuteRequests.filter(cr => cr.requesterId === currentUser?.id && cr.status === "Pending").length;
-            const totalCount = incomingCount + outgoingCount;
-            if (totalCount === 0) return null;
-            return (
-              <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-brand-blue-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
-                {totalCount}
+          {/* Tab 2: My Rides */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("my_rides")}
+            className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
+              activeMobileTab === "my_rides"
+                ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
+                : "text-slate-500 dark:text-slate-400 font-medium"
+            }`}
+          >
+            <Calendar className={`h-5 w-5 ${activeMobileTab === "my_rides" ? "scale-110" : ""}`} />
+            <span className="text-[9px]">My Rides</span>
+            {myUpcomingTrips.length > 0 && (
+              <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-brand-green-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
+                {myUpcomingTrips.length}
               </span>
-            );
-          })()}
-        </button>
-      </div>
+            )}
+          </button>
+
+          {/* Tab 3: MILO */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("ai_matches")}
+            className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
+              activeMobileTab === "ai_matches"
+                ? "text-cyan-500 dark:text-cyan-400 font-extrabold"
+                : "text-slate-500 dark:text-slate-400 font-medium"
+            }`}
+          >
+            <Cpu className={`h-5 w-5 ${activeMobileTab === "ai_matches" ? "scale-110 text-cyan-400 animate-pulse" : ""}`} />
+            <span className="text-[9px]">MILO</span>
+            {totalAiMatchesCount > 0 && (
+              <span className="absolute -top-0.5 right-1 h-4 min-w-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-black flex items-center justify-center shadow-md animate-bounce">
+                {totalAiMatchesCount}
+              </span>
+            )}
+          </button>
+
+          {/* Tab 4: Colleague Pickups */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("colleagues")}
+            className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
+              activeMobileTab === "colleagues"
+                ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
+                : "text-slate-500 dark:text-slate-400 font-medium"
+            }`}
+          >
+            <Users className={`h-5 w-5 ${activeMobileTab === "colleagues" ? "scale-110" : ""}`} />
+            <span className="text-[9px]">Colleagues</span>
+            {commuteRequests.filter(c => c.status === "Pending" && c.requesterId !== currentUser?.id).length > 0 && (
+              <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
+                {commuteRequests.filter(c => c.status === "Pending" && c.requesterId !== currentUser?.id).length}
+              </span>
+            )}
+          </button>
+
+          {/* Tab 4: My Requests */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("my_requests")}
+            className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
+              activeMobileTab === "my_requests"
+                ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
+                : "text-slate-500 dark:text-slate-400 font-medium"
+            }`}
+          >
+            <Clock className={`h-5 w-5 ${activeMobileTab === "my_requests" ? "scale-110" : ""}`} />
+            <span className="text-[9px]">My Requests</span>
+            {(() => {
+              const incomingCount = requests.filter(r => {
+                const rd = rides.find(tr => tr.id === r.rideId);
+                return rd && isUserHost(rd) && r.status === "Pending";
+              }).length;
+              const outgoingCount = requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length + commuteRequests.filter(cr => cr.requesterId === currentUser?.id && cr.status === "Pending").length;
+              const totalCount = incomingCount + outgoingCount;
+              if (totalCount === 0) return null;
+              return (
+                <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-brand-blue-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
+                  {totalCount}
+                </span>
+              );
+            })()}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
