@@ -9,6 +9,7 @@ import AddressAutocomplete from "@/components/AddressAutocomplete";
 import ChatModal from "@/components/ChatModal";
 import PastRidesModal from "@/components/PastRidesModal";
 import ProfileModal from "@/components/ProfileModal";
+import MandatoryTermsModal from "@/components/MandatoryTermsModal";
 import { EsgCreditModal } from "@/components/EsgCreditModal";
 import { RideCompletionCelebrationModal, CelebrationData } from "@/components/RideCompletionCelebrationModal";
 import SmartRouteMatchesWidget from "@/components/SmartRouteMatchesWidget";
@@ -316,7 +317,8 @@ export default function HomePage() {
     acceptRideProposal,
     declineRideProposal,
     cancelJoinRequest,
-    withdrawCommuteRequest
+    withdrawCommuteRequest,
+    hasAcceptedTerms
   } = useAppState();
 
   // Helper to filter time options dynamically for future times only when scheduling for today
@@ -4693,6 +4695,11 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* Mandatory Corporate Terms Acceptance Modal */}
+      {isLoggedIn && !hasAcceptedTerms && (
+        <MandatoryTermsModal onAccept={() => {}} />
+      )}
+
       {/* Profile Editor Modal */}
       {showProfileModal && (
         <ProfileModal onClose={() => setShowProfileModal(false)} />
@@ -4834,7 +4841,7 @@ export default function HomePage() {
       />
 
       {/* Bottom status signature */}
-      <footer className="pt-6 pb-28 sm:pb-8 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
+      <footer className="pt-4 pb-16 sm:pb-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
         <div className="max-w-7xl mx-auto px-4 text-center text-[10px] text-slate-400 font-semibold flex flex-wrap items-center justify-center gap-2">
           {/* Version & Up to Date Badge */}
           <button

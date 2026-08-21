@@ -625,6 +625,8 @@ interface StateContextType {
   acceptRideProposal: (proposalId: string) => Promise<void>;
   declineRideProposal: (proposalId: string, reason?: string) => Promise<void>;
   purgeAllRideDataAndResetEsg: () => void;
+  hasAcceptedTerms: boolean;
+  recordTermsAcceptance: (userId: string, userName: string) => Promise<void>;
 }
 
 const StateContext = createContext<StateContextType | undefined>(undefined);
@@ -1156,6 +1158,74 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [activeCity, setActiveCity] = useState<string>("Bangalore");
   const [commuteRequests, setCommuteRequests] = useState<CommuteRequest[]>([]);
   const [rideProposals, setRideProposals] = useState<RideProposal[]>([]);
+  const [hasAcceptedTerms, setHasAcceptedTerms] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!isLoggedIn || !currentUserId) {
+      setHasAcceptedTerms(true);
+      return;
+    }
+
+    const checkTermsAcceptance = async () => {
+      const localKey = `ecoride_terms_accepted_${currentUserId}`;
+      if (typeof window !== "undefined" && localStorage.getItem(localKey) === "true") {
+        setHasAcceptedTerms(true);
+        return;
+      }
+
+      if (supabase) {
+        try {
+          const { data } = await supabase
+            .from("ecoride_state")
+            .select("value")
+            .eq("key", `terms_acceptance_${currentUserId}`)
+            .maybeSingle();
+
+          if (data && data.value && data.value.accepted) {
+            if (typeof window !== "undefined") {
+              localStorage.setItem(localKey, "true");
+            }
+            setHasAcceptedTerms(true);
+            return;
+          }
+        } catch (err) {
+          console.warn("Error fetching terms acceptance from Supabase:", err);
+        }
+      }
+
+      setHasAcceptedTerms(false);
+    };
+
+    checkTermsAcceptance();
+  }, [isLoggedIn, currentUserId]);
+
+  const recordTermsAcceptance = async (userId: string, userName: string) => {
+    const localKey = `ecoride_terms_accepted_${userId}`;
+    if (typeof window !== "undefined") {
+      localStorage.setItem(localKey, "true");
+    }
+    setHasAcceptedTerms(true);
+
+    const auditRecord = {
+      userId,
+      userName,
+      acceptedAt: new Date().toISOString(),
+      version: "2026-v1.0",
+      accepted: true
+    };
+
+    if (supabase) {
+      try {
+        await supabase.from("ecoride_state").upsert(
+          { key: `terms_acceptance_${userId}`, value: auditRecord, updated_at: new Date().toISOString() },
+          { onConflict: "key" }
+        );
+        console.log(`✅ Electronically recorded terms acceptance for user ${userId} in Supabase`);
+      } catch (err) {
+        console.error("Failed to save terms acceptance to Supabase:", err);
+      }
+    }
+  };
 
   const currentUserIdRef = useRef(currentUserId);
   const ridesRef = useRef(rides);
@@ -4466,7 +4536,9 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         sendRideProposal,
         acceptRideProposal,
         declineRideProposal,
-        purgeAllRideDataAndResetEsg
+        purgeAllRideDataAndResetEsg,
+        hasAcceptedTerms,
+        recordTermsAcceptance
       }}
     >
       {children}
