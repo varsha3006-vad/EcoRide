@@ -14,6 +14,8 @@ import { EsgCreditModal } from "@/components/EsgCreditModal";
 import { RideCompletionCelebrationModal, CelebrationData } from "@/components/RideCompletionCelebrationModal";
 import SmartRouteMatchesWidget from "@/components/SmartRouteMatchesWidget";
 import MiloChatAssistant from "@/components/MiloChatAssistant";
+import MiloDashboardCard from "@/components/MiloDashboardCard";
+import MiloChatModal from "@/components/MiloChatModal";
 import { findSmartMatchesForDriver } from "@/utils/routeMatching";
 import { parseRideDateTimeToMs } from "@/utils/dateUtils";
 import {
@@ -371,6 +373,7 @@ export default function HomePage() {
 
   // ESG Credit Breakdown modal state
   const [showCreditModal, setShowCreditModal] = useState(false);
+  const [isMiloModalOpen, setIsMiloModalOpen] = useState(false);
 
   useEffect(() => {
     const handleOpenCreditModal = () => setShowCreditModal(true);
@@ -2831,6 +2834,9 @@ export default function HomePage() {
 
                 {/* TAB 1: FIND & OFFER */}
                 <div className={`space-y-6 ${activeMobileTab === "find_offer" ? "block" : "hidden sm:block"}`}>
+                  {/* Prominent MILO Dashboard Companion Banner */}
+                  <MiloDashboardCard onOpenChat={() => setIsMiloModalOpen(true)} />
+
                   {/* Stacking Offer / Join Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Offer a Ride Card */}
@@ -4712,6 +4718,12 @@ export default function HomePage() {
       <EsgCreditModal
         isOpen={showCreditModal}
         onClose={() => setShowCreditModal(false)}
+      />
+
+      {/* MILO Conversational AI Assistant Modal */}
+      <MiloChatModal
+        isOpen={isMiloModalOpen}
+        onClose={() => setIsMiloModalOpen(false)}
       />
 
       {/* Pickup Stop Arrival & PIN Verification Modal */}
