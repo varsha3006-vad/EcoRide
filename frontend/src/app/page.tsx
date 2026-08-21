@@ -12,6 +12,7 @@ import ProfileModal from "@/components/ProfileModal";
 import { EsgCreditModal } from "@/components/EsgCreditModal";
 import { RideCompletionCelebrationModal, CelebrationData } from "@/components/RideCompletionCelebrationModal";
 import SmartRouteMatchesWidget from "@/components/SmartRouteMatchesWidget";
+import { findSmartMatchesForDriver } from "@/utils/routeMatching";
 import {
   Car,
   Search,
@@ -23,6 +24,8 @@ import {
   ChevronRight,
   MapPin,
   Clock,
+  Cpu,
+  Sparkles,
   Filter,
   Check,
   X,
@@ -33,7 +36,6 @@ import {
   Building,
   UserCheck,
   ToggleLeft,
-  Sparkles,
   ArrowRightLeft,
   ChevronLeft,
   Heart,
@@ -403,12 +405,12 @@ export default function HomePage() {
   // Wizard & Tab states
   const [activeWizard, setActiveWizard] = useState<null | "host" | "join" | "commute-request">(null);
   const [activeChatRideId, setActiveChatRideId] = useState<string | null>(null);
-  const [activeMobileTab, setActiveMobileTab] = useState<"find_offer" | "my_rides" | "colleagues" | "my_requests">("my_rides");
+  const [activeMobileTab, setActiveMobileTab] = useState<"find_offer" | "my_rides" | "ai_matches" | "colleagues" | "my_requests">("my_rides");
   const [isRequestHistoryOpen, setIsRequestHistoryOpen] = useState(false);
   const [requestSubTab, setRequestSubTab] = useState<"incoming" | "outgoing">("incoming");
 
   // Tab switch handler: clears any open wizard screen and transitions directly to target tab
-  const handleTabSwitch = (tab: "find_offer" | "my_rides" | "colleagues" | "my_requests") => {
+  const handleTabSwitch = (tab: "find_offer" | "my_rides" | "ai_matches" | "colleagues" | "my_requests") => {
     setActiveWizard(null);
     setActiveMobileTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1321,6 +1323,19 @@ export default function HomePage() {
     const ride = rides.find(rd => rd.id === r.rideId);
     return ride && isUserHost(ride) && r.status?.toLowerCase() === "pending";
   });
+
+  // Dynamic AI Route Matcher Badge Count
+  const totalAiMatchesCount = (() => {
+    if (!currentUser) return 0;
+    const myRides = rides.filter(r => r.hostId === currentUser.id && r.status === "Published" && r.seatsAvailable > 0);
+    if (myRides.length === 0) return 0;
+    let count = 0;
+    myRides.forEach(ride => {
+      const matches = findSmartMatchesForDriver(ride, commuteRequests, rideProposals);
+      count += matches.length;
+    });
+    return count;
+  })();
 
   // Search/Filter rides list
   const filteredRides = rides.filter(r => {
@@ -2801,8 +2816,9 @@ export default function HomePage() {
                   <span className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                     {activeMobileTab === "find_offer" && "🚗 Find & Offer Commutes"}
                     {activeMobileTab === "my_rides" && "📅 My Rides (Active Schedule)"}
+                    {activeMobileTab === "ai_matches" && "🤖 AI Neural Route Matcher"}
                     {activeMobileTab === "colleagues" && "🤝 Colleagues Looking for Pickup"}
-                    {activeMobileTab === "my_requests" && "⌛ My Pending Requests"}
+                    {activeMobileTab === "my_requests" && "⌛ My Requests & Approvals"}
                   </span>
                   <span className="text-[9px] bg-brand-green-600 text-white font-extrabold px-2 py-0.5 rounded-full">
                     Active View
@@ -3844,9 +3860,8 @@ export default function HomePage() {
                   })()}
                 </div>
 
-                {/* TAB 3: COLLEAGUES LOOKING FOR PICKUP & AI MATCHES */}
-                <div className={`space-y-6 ${activeMobileTab === "colleagues" ? "block" : "hidden sm:block"}`}>
-                  {/* AI Smart Route Matching Engine Widget for Host Drivers */}
+                {/* DEDICATED TAB: AI MATCHER */}
+                <div className={`space-y-6 ${activeMobileTab === "ai_matches" ? "block" : "hidden sm:block"}`}>
                   <SmartRouteMatchesWidget
                     rides={rides}
                     commuteRequests={commuteRequests}
@@ -3856,6 +3871,36 @@ export default function HomePage() {
                       setProposalRideId(ride.id);
                     }}
                   />
+
+                  {/* Informative AI Matcher status card */}
+                  {(() => {
+                    const myPublishedRides = rides.filter(r => r.hostId === currentUser?.id && r.status === "Published" && r.seatsAvailable > 0);
+                    if (myPublishedRides.length === 0) {
+                      return (
+                        <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 bg-slate-950 text-white space-y-4 text-center shadow-xl">
+                          <div className="text-4xl animate-pulse">🤖</div>
+                          <h3 className="text-sm font-black text-cyan-400 uppercase tracking-wider">EcoRide AI Adaptive Route Matcher</h3>
+                          <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
+                            Our AI neural engine automatically matches GPS route overlaps, pickup deviations, and time windows between host drivers and colleagues seeking pickups.
+                          </p>
+                          <div className="pt-2 flex justify-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setActiveWizard("host")}
+                              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 text-white text-xs font-black hover:brightness-110 transition-all cursor-pointer shadow-lg shadow-cyan-600/30"
+                            >
+                              🚗 Host a Ride to Activate AI Matching
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+
+                {/* TAB: COLLEAGUES LOOKING FOR PICKUP */}
+                <div className={`space-y-6 ${activeMobileTab === "colleagues" ? "block" : "hidden sm:block"}`}>
 
                   {/* Colleagues Looking for Pickup Feed */}
                   <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
@@ -4863,11 +4908,30 @@ export default function HomePage() {
           )}
         </button>
 
-        {/* Tab 3: Colleague Pickups */}
+        {/* Tab 3: AI Matcher */}
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("ai_matches")}
+          className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
+            activeMobileTab === "ai_matches"
+              ? "text-cyan-500 dark:text-cyan-400 font-extrabold"
+              : "text-slate-500 dark:text-slate-400 font-medium"
+          }`}
+        >
+          <Cpu className={`h-5 w-5 ${activeMobileTab === "ai_matches" ? "scale-110 text-cyan-400 animate-pulse" : ""}`} />
+          <span className="text-[9px]">AI Matcher</span>
+          {totalAiMatchesCount > 0 && (
+            <span className="absolute -top-0.5 right-1 h-4 min-w-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-black flex items-center justify-center shadow-md animate-bounce">
+              {totalAiMatchesCount}
+            </span>
+          )}
+        </button>
+
+        {/* Tab 4: Colleague Pickups */}
         <button
           type="button"
           onClick={() => handleTabSwitch("colleagues")}
-          className={`flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer relative ${
+          className={`flex flex-col items-center justify-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer relative ${
             activeMobileTab === "colleagues"
               ? "text-brand-green-600 dark:text-brand-green-400 font-extrabold"
               : "text-slate-500 dark:text-slate-400 font-medium"
