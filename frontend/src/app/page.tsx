@@ -3864,6 +3864,19 @@ export default function HomePage() {
 
                 {/* DEDICATED TAB: MILO */}
                 <div className={`space-y-6 ${activeMobileTab === "ai_matches" ? "block" : "hidden sm:block"}`}>
+                  {/* ECORIDE MILO ROUTE MATCHER BANNER */}
+                  <div className="glass-panel p-6 rounded-3xl border-2 border-cyan-500/40 bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/80 text-white space-y-3 text-center shadow-2xl relative overflow-hidden">
+                    <div className="flex items-center justify-center gap-3">
+                      <span className="text-3xl animate-pulse">🤖</span>
+                      <h3 className="text-base sm:text-lg font-extrabold text-cyan-400 uppercase tracking-wider">
+                        EcoRide MILO Route Matcher
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-300 max-w-lg mx-auto leading-relaxed">
+                      Our MILO neural engine automatically matches GPS route overlaps, pickup deviations, and time windows between host drivers and colleagues seeking pickups.
+                    </p>
+                  </div>
+
                   {/* MILO Smart Ride Companion Card */}
                   <MiloDashboardCard onOpenChat={() => setIsMiloModalOpen(true)} />
 
