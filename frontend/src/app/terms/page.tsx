@@ -144,7 +144,7 @@ export default function TermsPage() {
           <div className="flex items-center justify-center gap-1.5 flex-wrap text-slate-400">
             <span>Corporate Sustainability &amp; ESG Platform</span>
             <span>•</span>
-            <span className="font-extrabold text-slate-200">Developed by Mindly Consulting</span>
+            <span className="italic font-normal text-slate-400">Developed by Mindly Consulting</span>
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-extrabold bg-slate-900 text-slate-400 border border-slate-800">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />

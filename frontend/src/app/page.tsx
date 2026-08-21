@@ -4841,7 +4841,7 @@ export default function HomePage() {
             <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse inline-block mx-0.5" />
             <span>for Corporate Sustainability &amp; ESG</span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="font-extrabold text-slate-600 dark:text-slate-300">Developed by Mindly Consulting</span>
+            <span className="italic font-normal text-slate-500 dark:text-slate-400">Developed by Mindly Consulting</span>
           </div>
           <button
             onClick={() => {
