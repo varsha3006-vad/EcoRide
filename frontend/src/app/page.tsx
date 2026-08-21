@@ -404,6 +404,7 @@ export default function HomePage() {
   const [activeWizard, setActiveWizard] = useState<null | "host" | "join" | "commute-request">(null);
   const [activeChatRideId, setActiveChatRideId] = useState<string | null>(null);
   const [activeMobileTab, setActiveMobileTab] = useState<"find_offer" | "my_rides" | "colleagues" | "my_requests">("my_rides");
+  const [isRequestHistoryOpen, setIsRequestHistoryOpen] = useState(false);
 
   // Search filter states
   const [searchPickup, setSearchPickup] = useState("");
@@ -3457,151 +3458,240 @@ export default function HomePage() {
                 </div>
               </div>
 
-                {/* TAB 4: MY REQUESTS (Part 1: My Pickup Requests) */}
+                {/* TAB 4: MY REQUESTS (Pending Un-actioned Requests & Collapsible History) */}
                 <div className={`space-y-6 ${activeMobileTab === "my_requests" ? "block" : "hidden sm:block"}`}>
-                  {commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending").length > 0 && (
-                    <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
-                      <div className="flex items-center justify-between border-b pb-3">
-                        <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                          <Plus className="h-4 w-4 text-brand-green-500" /> My Pickup Requests & Proposals
-                        </h3>
-                      </div>
+                  {(() => {
+                    const pendingPickupReqs = commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending");
+                    const pendingJoinReqs = requests.filter(r => r.requesterId === currentUser.id && r.status === "Pending");
+                    const pastPickupReqs = commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status !== "Pending");
+                    const pastJoinReqs = requests.filter(r => r.requesterId === currentUser.id && r.status !== "Pending");
+                    const totalPendingCount = pendingPickupReqs.length + pendingJoinReqs.length;
+                    const totalPastCount = pastPickupReqs.length + pastJoinReqs.length;
 
-                      <div className="space-y-4 divide-y divide-slate-100 dark:divide-slate-800/60">
-                        {commuteRequests
-                          .filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending")
-                          .map((cr, idx) => {
-                            const proposalsForThisRequest = rideProposals.filter(p => p.requestId === cr.id);
-                            return (
-                              <div key={cr.id} className={`space-y-3 ${idx > 0 ? "pt-4" : ""}`}>
-                                <div className="flex items-center justify-between gap-3">
-                                  <div>
-                                    <h4 className="text-xs font-bold text-slate-800 dark:text-white">
-                                      {cr.pickup} → {cr.destination}
-                                    </h4>
-                                    <p className="text-[9px] text-slate-500 font-semibold mt-0.5">
-                                      Desired pickup: {formatRideDate(cr.rideDate)} at {cr.desiredTime} • Seats: {cr.seatsNeeded} • Status:{" "}
-                                      <span className={`font-bold ${cr.status === "Matched" ? "text-emerald-600" : "text-amber-500"}`}>{cr.status}</span>
-                                      {cr.cancelledByDriver && (
-                                        <span className="ml-2 text-[9px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-black animate-pulse inline-flex items-center gap-1">
-                                          🚨 Previous Driver Cancelled — Request Reactivated for Other Drivers
-                                        </span>
-                                      )}
-                                    </p>
-                                  </div>
-                                  {cr.status === "Pending" && (
-                                    <button
-                                      onClick={() => withdrawCommuteRequest(cr.id)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1 shadow-sm flex-shrink-0"
-                                    >
-                                      ✖️ Withdraw Request
-                                    </button>
-                                  )}
-                                </div>
+                    return (
+                      <>
+                        {/* 1. Pending Pickup Requests & Driver Offers */}
+                        {pendingPickupReqs.length > 0 && (
+                          <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
+                            <div className="flex items-center justify-between border-b pb-3">
+                              <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                                <Plus className="h-4 w-4 text-brand-green-500" /> Pending Pickup Requests ({pendingPickupReqs.length})
+                              </h3>
+                            </div>
 
-                                {/* Received Proposals list */}
-                                {proposalsForThisRequest.length > 0 && (
-                                  <div className="pl-4 border-l-2 border-brand-green-500/20 space-y-2 mt-2">
-                                    <h5 className="text-[10px] font-bold text-brand-green-600 uppercase tracking-wider">Received Driver Offers</h5>
-                                    <div className="grid grid-cols-1 gap-2">
-                                      {proposalsForThisRequest.map(prop => (
-                                        <div key={prop.id} className="p-3 rounded-xl bg-slate-550 dark:bg-slate-905 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3">
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-lg">{prop.hostAvatar || "🚗"}</span>
-                                            <div>
-                                              <h6 className="text-[10px] font-bold text-slate-800 dark:text-white">
-                                                {prop.status === "Accepted" ? prop.hostName : `Verified Driver (${prop.hostDept || "Corporate"})`}
-                                              </h6>
-                                              <p className="text-[9px] text-slate-500 mt-0.5">
-                                                Proposed time: <strong className="text-slate-700 dark:text-slate-300">{prop.proposedDepartureTime}</strong>{" "}
-                                                ({prop.proposedTimeOffset === 0 ? "on time" : `${prop.proposedTimeOffset > 0 ? "+" : ""}${prop.proposedTimeOffset} mins`})
-                                              </p>
+                            <div className="space-y-4 divide-y divide-slate-100 dark:divide-slate-800/60">
+                              {pendingPickupReqs.map((cr, idx) => {
+                                const proposalsForThisRequest = rideProposals.filter(p => p.requestId === cr.id);
+                                return (
+                                  <div key={cr.id} className={`space-y-3 ${idx > 0 ? "pt-4" : ""}`}>
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div>
+                                        <h4 className="text-xs font-bold text-slate-800 dark:text-white">
+                                          {cr.pickup} → {cr.destination}
+                                        </h4>
+                                        <p className="text-[9px] text-slate-500 font-semibold mt-0.5">
+                                          Desired pickup: {formatRideDate(cr.rideDate)} at {cr.desiredTime} • Seats: {cr.seatsNeeded} • Status:{" "}
+                                          <span className="font-bold text-amber-500">{cr.status}</span>
+                                          {cr.cancelledByDriver && (
+                                            <span className="ml-2 text-[9px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-black animate-pulse inline-flex items-center gap-1">
+                                              🚨 Previous Driver Cancelled — Reactivated
+                                            </span>
+                                          )}
+                                        </p>
+                                      </div>
+                                      <button
+                                        onClick={() => withdrawCommuteRequest(cr.id)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1 shadow-sm flex-shrink-0"
+                                      >
+                                        ✖️ Withdraw
+                                      </button>
+                                    </div>
+
+                                    {/* Received Proposals list */}
+                                    {proposalsForThisRequest.length > 0 && (
+                                      <div className="pl-4 border-l-2 border-brand-green-500/20 space-y-2 mt-2">
+                                        <h5 className="text-[10px] font-bold text-brand-green-600 uppercase tracking-wider">Received Driver Offers</h5>
+                                        <div className="grid grid-cols-1 gap-2">
+                                          {proposalsForThisRequest.map(prop => (
+                                            <div key={prop.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3">
+                                              <div className="flex items-center gap-2">
+                                                <span className="text-lg">{prop.hostAvatar || "🚗"}</span>
+                                                <div>
+                                                  <h6 className="text-[10px] font-bold text-slate-800 dark:text-white">
+                                                    {prop.status === "Accepted" ? prop.hostName : `Verified Driver (${prop.hostDept || "Corporate"})`}
+                                                  </h6>
+                                                  <p className="text-[9px] text-slate-500 mt-0.5">
+                                                    Proposed time: <strong className="text-slate-700 dark:text-slate-300">{prop.proposedDepartureTime}</strong>{" "}
+                                                    ({prop.proposedTimeOffset === 0 ? "on time" : `${prop.proposedTimeOffset > 0 ? "+" : ""}${prop.proposedTimeOffset} mins`})
+                                                  </p>
+                                                </div>
+                                              </div>
+
+                                              <div className="flex items-center gap-1.5">
+                                                {prop.status === "Pending" ? (
+                                                  <>
+                                                    <button
+                                                      onClick={() => acceptRideProposal(prop.id)}
+                                                      className="px-2.5 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[9px] font-bold cursor-pointer transition-all"
+                                                    >
+                                                      Accept
+                                                    </button>
+                                                    <button
+                                                      onClick={() => setDecliningProposal(prop)}
+                                                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[9px] font-bold cursor-pointer transition-all"
+                                                    >
+                                                      Decline
+                                                    </button>
+                                                  </>
+                                                ) : (
+                                                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
+                                                    prop.status === "Accepted"
+                                                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400"
+                                                      : "bg-slate-100 text-slate-400 dark:bg-slate-900"
+                                                  }`}>
+                                                    {prop.status}
+                                                  </span>
+                                                )}
+                                              </div>
                                             </div>
-                                          </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
-                                          <div className="flex items-center gap-1.5">
-                                            {prop.status === "Pending" && cr.status === "Pending" ? (
-                                              <>
-                                                <button
-                                                  onClick={() => acceptRideProposal(prop.id)}
-                                                  className="px-2.5 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[9px] font-bold cursor-pointer transition-all"
-                                                >
-                                                  Accept
-                                                </button>
-                                                <button
-                                                  onClick={() => setDecliningProposal(prop)}
-                                                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[9px] font-bold cursor-pointer transition-all"
-                                                >
-                                                  Decline
-                                                </button>
-                                              </>
-                                            ) : (
-                                              <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
-                                                prop.status === "Accepted"
-                                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400"
-                                                  : "bg-slate-100 text-slate-400 dark:bg-slate-900"
-                                              }`}>
-                                                {prop.status}
-                                              </span>
-                                            )}
+                        {/* 2. Pending Join Requests */}
+                        {pendingJoinReqs.length > 0 && (
+                          <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
+                            <div className="flex items-center justify-between border-b pb-3">
+                              <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                                <Clock className="h-4 w-4 text-brand-blue-500" /> Pending Join Requests ({pendingJoinReqs.length})
+                              </h3>
+                            </div>
+
+                            <div className="space-y-3">
+                              {pendingJoinReqs.map(r => {
+                                const targetRide = rides.find(tr => tr.id === r.rideId);
+                                return (
+                                  <div key={r.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3 text-xs">
+                                    <div>
+                                      <p className="font-extrabold text-slate-800 dark:text-white">
+                                        Join Request to {targetRide ? getMaskedHostName(targetRide, currentUser.id) : "Host"}
+                                      </p>
+                                      <p className="text-[10px] text-slate-500 font-semibold mt-0.5">📍 Pickup: {r.pickup}</p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-black border bg-amber-50 text-amber-600 border-amber-200/30">
+                                        ⏳ Pending Approval
+                                      </span>
+                                      <button
+                                        onClick={() => cancelJoinRequest(r.id)}
+                                        className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[9px] font-bold cursor-pointer transition-all"
+                                      >
+                                        Withdraw
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Clean Empty State when zero pending requests exist */}
+                        {totalPendingCount === 0 && (
+                          <div className="glass-panel p-6 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 text-center space-y-2 bg-white dark:bg-slate-950/20">
+                            <div className="text-3xl">✨</div>
+                            <h4 className="text-xs font-extrabold text-slate-800 dark:text-white">All Caught Up! No Pending Requests</h4>
+                            <p className="text-[10px] text-slate-500 max-w-sm mx-auto">
+                              You have no pending requests awaiting host or driver action. Offer a ride or search available commutes above!
+                            </p>
+                          </div>
+                        )}
+
+                        {/* 3. Collapsible Past & Actioned Request History Accordion */}
+                        {totalPastCount > 0 && (
+                          <div className="space-y-3 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setIsRequestHistoryOpen(prev => !prev)}
+                              className="w-full p-4 rounded-2xl bg-slate-100/70 hover:bg-slate-200/70 dark:bg-slate-900/60 dark:hover:bg-slate-800/70 border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between transition-all cursor-pointer shadow-sm"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm">📜</span>
+                                <h4 className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                  Request History & Past Activity ({totalPastCount})
+                                </h4>
+                              </div>
+                              <span className="text-xs font-bold text-slate-500">
+                                {isRequestHistoryOpen ? "Hide History ▴" : "Show History ▾"}
+                              </span>
+                            </button>
+
+                            {isRequestHistoryOpen && (
+                              <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-4 bg-white/60 dark:bg-slate-950/40 animate-fade-in">
+                                {pastJoinReqs.length > 0 && (
+                                  <div className="space-y-2">
+                                    <h5 className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Past Join Requests</h5>
+                                    <div className="space-y-2">
+                                      {pastJoinReqs.map(r => {
+                                        const targetRide = rides.find(tr => tr.id === r.rideId);
+                                        return (
+                                          <div key={r.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/40 dark:border-slate-800/40 flex items-center justify-between gap-3 text-xs">
+                                            <div>
+                                              <p className="font-bold text-slate-700 dark:text-slate-300">
+                                                Join Request to {targetRide ? getMaskedHostName(targetRide, currentUser.id) : "Host"}
+                                              </p>
+                                              <p className="text-[9px] text-slate-500 font-medium">📍 Pickup: {r.pickup}</p>
+                                            </div>
+                                            <span className={`px-2.5 py-1 rounded-lg text-[9px] font-extrabold border ${
+                                              r.status === "Accepted"
+                                                ? "bg-emerald-50 text-emerald-600 border-emerald-200/30"
+                                                : "bg-slate-100 text-slate-500 border-slate-200/20"
+                                            }`}>
+                                              {r.status}
+                                            </span>
                                           </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {pastPickupReqs.length > 0 && (
+                                  <div className="space-y-2 pt-2 border-t border-slate-200/40 dark:border-slate-800/40">
+                                    <h5 className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Past Pickup Requests</h5>
+                                    <div className="space-y-2">
+                                      {pastPickupReqs.map(cr => (
+                                        <div key={cr.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/40 dark:border-slate-800/40 flex items-center justify-between gap-3 text-xs">
+                                          <div>
+                                            <p className="font-bold text-slate-700 dark:text-slate-300">
+                                              {cr.pickup} → {cr.destination}
+                                            </p>
+                                            <p className="text-[9px] text-slate-500 font-medium">
+                                              Date: {formatRideDate(cr.rideDate)} at {cr.desiredTime}
+                                            </p>
+                                          </div>
+                                          <span className="px-2.5 py-1 rounded-lg text-[9px] font-extrabold border bg-slate-100 text-slate-500 border-slate-200/20">
+                                            {cr.status}
+                                          </span>
                                         </div>
                                       ))}
                                     </div>
                                   </div>
                                 )}
                               </div>
-                            );
-                          })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* My Pending Join Requests block */}
-                  <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
-                    <div className="flex items-center justify-between border-b pb-3">
-                      <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                        <Clock className="h-4 w-4 text-brand-blue-500" /> My Pending Join Requests
-                      </h3>
-                    </div>
-
-                    {(() => {
-                      const myJoinReqs = requests.filter(r => r.requesterId === currentUser.id);
-                      if (myJoinReqs.length === 0) {
-                        return (
-                          <div className="py-8 text-center text-xs text-slate-400">
-                            You have no active join requests to host rides.
+                            )}
                           </div>
-                        );
-                      }
-                      return (
-                        <div className="space-y-3">
-                          {myJoinReqs.map(r => {
-                            const targetRide = rides.find(tr => tr.id === r.rideId);
-                            return (
-                              <div key={r.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3 text-xs">
-                                <div>
-                                  <p className="font-extrabold text-slate-800 dark:text-white">
-                                    Join Request to {targetRide ? getMaskedHostName(targetRide, currentUser.id) : "Host"}
-                                  </p>
-                                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5">📍 Pickup: {r.pickup}</p>
-                                </div>
-                                <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
-                                  r.status === "Accepted"
-                                    ? "bg-emerald-50 text-emerald-600 border-emerald-200/30"
-                                    : r.status === "Pending"
-                                      ? "bg-amber-50 text-amber-600 border-amber-200/30"
-                                      : "bg-slate-100 text-slate-600 border-slate-200/20"
-                                }`}>
-                                  {r.status}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
-                  </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {/* TAB 3: COLLEAGUES LOOKING FOR PICKUP & AI MATCHES */}
@@ -4666,9 +4756,9 @@ export default function HomePage() {
         >
           <Clock className={`h-5 w-5 ${activeMobileTab === "my_requests" ? "scale-110" : ""}`} />
           <span className="text-[9px]">My Requests</span>
-          {requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length > 0 && (
+          {((requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length + commuteRequests.filter(cr => cr.requesterId === currentUser?.id && cr.status === "Pending").length) > 0) && (
             <span className="absolute -top-0.5 right-1.5 h-4 w-4 rounded-full bg-brand-blue-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
-              {requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length}
+              {requests.filter(r => r.requesterId === currentUser?.id && r.status === "Pending").length + commuteRequests.filter(cr => cr.requesterId === currentUser?.id && cr.status === "Pending").length}
             </span>
           )}
         </button>
