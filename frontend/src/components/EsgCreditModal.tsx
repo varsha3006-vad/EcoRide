@@ -118,7 +118,12 @@ export const EsgCreditModal: React.FC<EsgCreditModalProps> = ({ isOpen, onClose 
       isPositive: false,
       details: "Late cancellation penalty (-25 Credits, -5 ESG score)"
     }))
-  ].sort((a, b) => b.id.localeCompare(a.id));
+  ].sort((a, b) => {
+    const timeA = a.date !== "Recent" ? new Date(a.date).getTime() : Date.now();
+    const timeB = b.date !== "Recent" ? new Date(b.date).getTime() : Date.now();
+    if (timeB !== timeA) return timeB - timeA;
+    return b.id.localeCompare(a.id);
+  });
 
   // Handle statement download
   const handleDownloadStatement = () => {

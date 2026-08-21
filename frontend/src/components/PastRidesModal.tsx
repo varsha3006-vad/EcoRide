@@ -14,12 +14,19 @@ export default function PastRidesModal({ onClose }: PastRidesModalProps) {
   const [selectedColleague, setSelectedColleague] = useState<Employee | null>(null);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
 
-  // Filter completed or cancelled rides where the user was the host or a passenger
-  const pastRides = rides.filter(
-    (r) =>
-      (r.status === "Completed" || r.status === "Cancelled") &&
-      (r.hostId === currentUser.id || r.passengers.includes(currentUser.id))
-  );
+  // Filter completed or cancelled rides where the user was the host or a passenger (ordered most recent first)
+  const pastRides = rides
+    .filter(
+      (r) =>
+        (r.status === "Completed" || r.status === "Cancelled") &&
+        (r.hostId === currentUser.id || r.passengers.includes(currentUser.id))
+    )
+    .sort((a, b) => {
+      const timeA = a.rideDate ? new Date(a.rideDate).getTime() : 0;
+      const timeB = b.rideDate ? new Date(b.rideDate).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return (b.departureTime || "").localeCompare(a.departureTime || "");
+    });
 
   // Calculate cumulative stats for past commutes (skipping cancelled rides in metric sums)
   const totalCommutes = pastRides.filter(r => r.status === "Completed").length;

@@ -3470,8 +3470,24 @@ export default function HomePage() {
                   {(() => {
                     const pendingPickupReqs = commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending");
                     const pendingJoinReqs = requests.filter(r => r.requesterId === currentUser.id && r.status === "Pending");
-                    const pastPickupReqs = commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status !== "Pending");
-                    const pastJoinReqs = requests.filter(r => r.requesterId === currentUser.id && r.status !== "Pending");
+                    const pastPickupReqs = commuteRequests
+                      .filter(cr => cr.requesterId === currentUser.id && cr.status !== "Pending")
+                      .sort((a, b) => {
+                        const timeA = a.rideDate ? new Date(a.rideDate).getTime() : 0;
+                        const timeB = b.rideDate ? new Date(b.rideDate).getTime() : 0;
+                        if (timeB !== timeA) return timeB - timeA;
+                        return (b.desiredTime || "").localeCompare(a.desiredTime || "");
+                      });
+
+                    const pastJoinReqs = requests
+                      .filter(r => r.requesterId === currentUser.id && r.status !== "Pending")
+                      .sort((a, b) => {
+                        const rideA = rides.find(tr => tr.id === a.rideId);
+                        const rideB = rides.find(tr => tr.id === b.rideId);
+                        const timeA = rideA?.rideDate ? new Date(rideA.rideDate).getTime() : (a.timestamp ? new Date(a.timestamp).getTime() : 0);
+                        const timeB = rideB?.rideDate ? new Date(rideB.rideDate).getTime() : (b.timestamp ? new Date(b.timestamp).getTime() : 0);
+                        return timeB - timeA;
+                      });
                     const totalPendingCount = pendingPickupReqs.length + pendingJoinReqs.length;
                     const totalPastCount = pastPickupReqs.length + pastJoinReqs.length;
 
