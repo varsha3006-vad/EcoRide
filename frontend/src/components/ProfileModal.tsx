@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useAppState } from "../context/StateContext";
-import { X, User, Phone, MapPin, Briefcase, Car, Shield, Check } from "lucide-react";
+import { X, User, Phone, MapPin, Briefcase, Car, Shield, Check, Share2, Copy } from "lucide-react";
 
 interface ProfileModalProps {
   onClose: () => void;
@@ -14,6 +14,37 @@ const AVATAR_OPTIONS = [
 
 export default function ProfileModal({ onClose }: ProfileModalProps) {
   const { currentUser, updateProfile } = useAppState();
+
+  // Share Web App states & handlers
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleCopyLink = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app";
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch (err) {
+      console.error("Failed to copy link:", err);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app";
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "EcoRide Corporate Carpooling",
+          text: "Join me on EcoRide for corporate carpooling & ESG carbon reduction!",
+          url: shareUrl
+        });
+      } catch (err) {
+        console.log("Share cancelled or failed:", err);
+      }
+    } else {
+      handleCopyLink();
+    }
+  };
 
   // Local Form States
   const [name, setName] = useState(currentUser.name || "");
@@ -258,6 +289,58 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
                   className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-xs text-white focus:ring-1 focus:ring-brand-green-500 outline-none animate-none"
                   placeholder="e.g. Lead Technical Architect"
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* Share Web App Option */}
+          <div className="border-t border-slate-800 pt-4 mt-2 space-y-3">
+            <div className="flex items-center gap-2">
+              <Share2 className="h-4.5 w-4.5 text-brand-green-400" />
+              <div>
+                <h4 className="text-xs font-bold text-white">Share EcoRide Web App</h4>
+                <p className="text-[9px] text-slate-400">Invite colleagues to join corporate carpooling &amp; earn ESG credits</p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 overflow-hidden">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Web App URL</span>
+                <p className="text-[11px] font-mono text-emerald-400 truncate">
+                  {typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app"}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    copiedLink
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      : "bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800"
+                  }`}
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-slate-400" /> Copy Link
+                    </>
+                  )}
+                </button>
+
+                {typeof navigator !== "undefined" && "share" in navigator && (
+                  <button
+                    type="button"
+                    onClick={handleNativeShare}
+                    className="px-3.5 py-2 rounded-xl bg-brand-green-600 hover:bg-brand-green-700 text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <Share2 className="h-3.5 w-3.5" /> Share
+                  </button>
+                )}
               </div>
             </div>
           </div>
