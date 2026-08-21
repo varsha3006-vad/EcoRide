@@ -17,11 +17,12 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
 
   // Share Web App states & handlers
   const [copiedLink, setCopiedLink] = useState(false);
+  const SHARE_TEXT = "Secure, AI enabled, Verfified Carpooling platform for corporate employees,. Track co2 savings, earn ESG credits, and claim rewards and importantly save mother Earth";
 
   const handleCopyLink = async () => {
     const shareUrl = typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app";
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(`${SHARE_TEXT}\n${shareUrl}`);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
     } catch (err) {
@@ -35,7 +36,7 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
       try {
         await navigator.share({
           title: "EcoRide Corporate Carpooling",
-          text: "Join me on EcoRide for corporate carpooling & ESG carbon reduction!",
+          text: SHARE_TEXT,
           url: shareUrl
         });
       } catch (err) {

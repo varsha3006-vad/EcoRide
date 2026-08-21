@@ -475,11 +475,12 @@ export default function Navbar() {
                     <button
                       onClick={async () => {
                         const shareUrl = typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app";
+                        const shareText = "Secure, AI enabled, Verfified Carpooling platform for corporate employees,. Track co2 savings, earn ESG credits, and claim rewards and importantly save mother Earth";
                         if (typeof navigator !== "undefined" && navigator.share) {
                           try {
                             await navigator.share({
                               title: "EcoRide Corporate Carpooling",
-                              text: "Join me on EcoRide for corporate carpooling & ESG carbon reduction!",
+                              text: shareText,
                               url: shareUrl
                             });
                             setShowProfileMenu(false);
@@ -489,7 +490,7 @@ export default function Navbar() {
                           }
                         }
                         try {
-                          await navigator.clipboard.writeText(shareUrl);
+                          await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
                           setCopiedShareLink(true);
                           setTimeout(() => {
                             setCopiedShareLink(false);

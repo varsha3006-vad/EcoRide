@@ -4836,8 +4836,12 @@ export default function HomePage() {
       {/* Bottom status signature */}
       <footer className="py-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
         <div className="max-w-7xl mx-auto px-4 text-center text-[10px] text-slate-400 font-semibold flex flex-col items-center justify-center gap-2">
-          <div className="flex items-center gap-1">
-            Made with <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse" /> for Corporate Sustainability &amp; ESG Compliance
+          <div className="flex items-center gap-1.5 flex-wrap justify-center text-slate-500 dark:text-slate-400">
+            <span>Made with</span>
+            <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse inline-block mx-0.5" />
+            <span>for Corporate Sustainability &amp; ESG</span>
+            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <span className="font-extrabold text-slate-600 dark:text-slate-300">Developed by Mindly Consulting</span>
           </div>
           <button
             onClick={() => {
