@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useAppState } from "@/context/StateContext";
 import { X, Award, Leaf, Calendar, MapPin, User, Mail, Briefcase, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 import { Employee } from "@/context/StateContext";
+import { parseRideDateTimeToMs } from "@/utils/dateUtils";
 
 interface PastRidesModalProps {
   onClose: () => void;
@@ -14,19 +15,14 @@ export default function PastRidesModal({ onClose }: PastRidesModalProps) {
   const [selectedColleague, setSelectedColleague] = useState<Employee | null>(null);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
 
-  // Filter completed or cancelled rides where the user was the host or a passenger (ordered most recent first)
+  // Filter completed or cancelled rides where the user was the host or a passenger (ordered most recent first, considering date + AM/PM timestamp)
   const pastRides = rides
     .filter(
       (r) =>
         (r.status === "Completed" || r.status === "Cancelled") &&
         (r.hostId === currentUser.id || r.passengers.includes(currentUser.id))
     )
-    .sort((a, b) => {
-      const timeA = a.rideDate ? new Date(a.rideDate).getTime() : 0;
-      const timeB = b.rideDate ? new Date(b.rideDate).getTime() : 0;
-      if (timeB !== timeA) return timeB - timeA;
-      return (b.departureTime || "").localeCompare(a.departureTime || "");
-    });
+    .sort((a, b) => parseRideDateTimeToMs(b.rideDate, b.departureTime) - parseRideDateTimeToMs(a.rideDate, a.departureTime));
 
   // Calculate cumulative stats for past commutes (skipping cancelled rides in metric sums)
   const totalCommutes = pastRides.filter(r => r.status === "Completed").length;

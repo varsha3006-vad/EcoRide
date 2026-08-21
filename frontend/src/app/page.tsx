@@ -13,6 +13,7 @@ import { EsgCreditModal } from "@/components/EsgCreditModal";
 import { RideCompletionCelebrationModal, CelebrationData } from "@/components/RideCompletionCelebrationModal";
 import SmartRouteMatchesWidget from "@/components/SmartRouteMatchesWidget";
 import { findSmartMatchesForDriver } from "@/utils/routeMatching";
+import { parseRideDateTimeToMs } from "@/utils/dateUtils";
 import {
   Car,
   Search,
@@ -2816,7 +2817,7 @@ export default function HomePage() {
                   <span className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                     {activeMobileTab === "find_offer" && "🚗 Find & Offer Commutes"}
                     {activeMobileTab === "my_rides" && "📅 My Rides (Active Schedule)"}
-                    {activeMobileTab === "ai_matches" && "🤖 AI Neural Route Matcher"}
+                    {activeMobileTab === "ai_matches" && "🤖 MILO (AI Route Matcher)"}
                     {activeMobileTab === "colleagues" && "🤝 Colleagues Looking for Pickup"}
                     {activeMobileTab === "my_requests" && "⌛ My Requests & Approvals"}
                   </span>
@@ -3494,20 +3495,15 @@ export default function HomePage() {
                     
                     const pastPickupReqs = commuteRequests
                       .filter(cr => cr.requesterId === currentUser.id && cr.status !== "Pending")
-                      .sort((a, b) => {
-                        const timeA = a.rideDate ? new Date(a.rideDate).getTime() : 0;
-                        const timeB = b.rideDate ? new Date(b.rideDate).getTime() : 0;
-                        if (timeB !== timeA) return timeB - timeA;
-                        return (b.desiredTime || "").localeCompare(a.desiredTime || "");
-                      });
+                      .sort((a, b) => parseRideDateTimeToMs(b.rideDate, b.desiredTime) - parseRideDateTimeToMs(a.rideDate, a.desiredTime));
 
                     const pastJoinReqs = requests
                       .filter(r => r.requesterId === currentUser.id && r.status !== "Pending")
                       .sort((a, b) => {
                         const rideA = rides.find(tr => tr.id === a.rideId);
                         const rideB = rides.find(tr => tr.id === b.rideId);
-                        const timeA = rideA?.rideDate ? new Date(rideA.rideDate).getTime() : (a.timestamp ? new Date(a.timestamp).getTime() : 0);
-                        const timeB = rideB?.rideDate ? new Date(rideB.rideDate).getTime() : (b.timestamp ? new Date(b.timestamp).getTime() : 0);
+                        const timeA = rideA ? parseRideDateTimeToMs(rideA.rideDate, rideA.departureTime) : (a.timestamp ? new Date(a.timestamp).getTime() : 0);
+                        const timeB = rideB ? parseRideDateTimeToMs(rideB.rideDate, rideB.departureTime) : (b.timestamp ? new Date(b.timestamp).getTime() : 0);
                         return timeB - timeA;
                       });
 
@@ -3860,7 +3856,7 @@ export default function HomePage() {
                   })()}
                 </div>
 
-                {/* DEDICATED TAB: AI MATCHER */}
+                {/* DEDICATED TAB: MILO */}
                 <div className={`space-y-6 ${activeMobileTab === "ai_matches" ? "block" : "hidden sm:block"}`}>
                   <SmartRouteMatchesWidget
                     rides={rides}
@@ -3872,16 +3868,16 @@ export default function HomePage() {
                     }}
                   />
 
-                  {/* Informative AI Matcher status card */}
+                  {/* Informative MILO status card */}
                   {(() => {
                     const myPublishedRides = rides.filter(r => r.hostId === currentUser?.id && r.status === "Published" && r.seatsAvailable > 0);
                     if (myPublishedRides.length === 0) {
                       return (
                         <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 bg-slate-950 text-white space-y-4 text-center shadow-xl">
                           <div className="text-4xl animate-pulse">🤖</div>
-                          <h3 className="text-sm font-black text-cyan-400 uppercase tracking-wider">EcoRide AI Adaptive Route Matcher</h3>
+                          <h3 className="text-sm font-black text-cyan-400 uppercase tracking-wider">EcoRide MILO Route Matcher</h3>
                           <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
-                            Our AI neural engine automatically matches GPS route overlaps, pickup deviations, and time windows between host drivers and colleagues seeking pickups.
+                            Our MILO neural engine automatically matches GPS route overlaps, pickup deviations, and time windows between host drivers and colleagues seeking pickups.
                           </p>
                           <div className="pt-2 flex justify-center gap-3">
                             <button
@@ -3889,7 +3885,7 @@ export default function HomePage() {
                               onClick={() => setActiveWizard("host")}
                               className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 text-white text-xs font-black hover:brightness-110 transition-all cursor-pointer shadow-lg shadow-cyan-600/30"
                             >
-                              🚗 Host a Ride to Activate AI Matching
+                              🚗 Host a Ride to Activate MILO Matching
                             </button>
                           </div>
                         </div>
@@ -4908,7 +4904,7 @@ export default function HomePage() {
           )}
         </button>
 
-        {/* Tab 3: AI Matcher */}
+        {/* Tab 3: MILO */}
         <button
           type="button"
           onClick={() => handleTabSwitch("ai_matches")}
@@ -4919,7 +4915,7 @@ export default function HomePage() {
           }`}
         >
           <Cpu className={`h-5 w-5 ${activeMobileTab === "ai_matches" ? "scale-110 text-cyan-400 animate-pulse" : ""}`} />
-          <span className="text-[9px]">AI Matcher</span>
+          <span className="text-[9px]">MILO</span>
           {totalAiMatchesCount > 0 && (
             <span className="absolute -top-0.5 right-1 h-4 min-w-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-black flex items-center justify-center shadow-md animate-bounce">
               {totalAiMatchesCount}

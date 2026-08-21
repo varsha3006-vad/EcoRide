@@ -79,7 +79,7 @@ export default function SmartRouteMatchesWidget({
               EcoRide AI Neural Engine <Sparkles className="h-3.5 w-3.5 text-amber-400 animate-pulse" />
             </h3>
             <span className="text-[9px] font-extrabold bg-cyan-950/90 text-cyan-300 border border-cyan-400/50 px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
-              🤖 AI Adaptive Matcher
+              🤖 MILO Adaptive Matcher
             </span>
           </div>
         </div>
