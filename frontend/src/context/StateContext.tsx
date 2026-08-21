@@ -3353,19 +3353,17 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // --- PASSENGER CANCELS THEIR OWN SEAT ON AN ACCEPTED RIDE ---
       const passengerUser = employees.find(e => e.id === actorId);
 
-      // 1. Remove passenger from ride and cancel ride for host driver if 0 passengers remain or if proposal ride
+      // 1. Remove passenger from ride and keep host driver's ride active
       setRides(prev => {
         const updated = prev.map(r => {
           if (r.id !== rideId) return r;
-          const remainingPassengers = r.passengers.filter(pId => pId !== actorId);
-          const isProposalRide = rideProposals.some(p => p.rideId === rideId);
-          const shouldCancelRide = remainingPassengers.length === 0 || isProposalRide;
+          const remainingPassengers = (r.passengers || []).filter(pId => pId !== actorId);
 
           return {
             ...r,
             passengers: remainingPassengers,
             seatsAvailable: Math.min(r.seatsTotal, r.seatsAvailable + 1),
-            status: shouldCancelRide ? ("Cancelled" as const) : r.status
+            status: r.status // Driver's ride remains active in My Rides!
           };
         });
 
@@ -3438,15 +3436,21 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return updated;
       });
 
-      // 5. Send notifications to host driver and passenger
+      // 5. Send notifications to host driver informing them of seat cancellation while keeping ride active
       addNotification({
         id: `n-psgr-can-host-${Date.now()}`,
-        title: "Proposal Ride Cancelled ℹ️",
-        message: `Passenger ${passengerUser?.name || "Colleague"} cancelled their proposal booking. The ride to ${targetRide.destination} has been cancelled.`,
+        title: "Passenger Cancelled Seat ℹ️",
+        message: `Passenger ${passengerUser?.name || "Colleague"} cancelled their seat for your ride to ${targetRide.destination}. 1 seat has been freed up and your ride remains active.`,
         timestamp: "Just now",
         type: "info",
         read: false
       });
+
+      triggerPushNotification(
+        targetRide.hostId,
+        "Passenger Cancelled Seat ℹ️",
+        `Passenger ${passengerUser?.name || "Colleague"} cancelled their seat for your ride to ${targetRide.destination}. Your ride remains active.`
+      );
 
       addNotification({
         id: `n-psgr-can-self-${Date.now()}`,
