@@ -143,10 +143,10 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-805/80 rounded-3xl p-6 shadow-2xl animate-scale-in my-8 text-left">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6 flex justify-center items-center">
+      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl animate-scale-in my-auto text-left max-h-[90vh] flex flex-col">
+        {/* Sticky Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-3 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-brand-green-500/10 text-brand-green-400">
               <User className="h-5 w-5" />
@@ -164,7 +164,8 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto pr-1 flex-1">
           {/* Avatar Selector */}
           <div>
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Select Avatar</label>

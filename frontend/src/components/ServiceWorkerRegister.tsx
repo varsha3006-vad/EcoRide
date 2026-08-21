@@ -213,8 +213,15 @@ export default function ServiceWorkerRegister() {
     window.addEventListener("toggle-push-notifications" as any, handleTogglePush);
 
     const syncSubscription = async () => {
+      if (typeof window === "undefined" || !("Notification" in window)) return;
       const isPushEnabled = localStorage.getItem("ecoride_push_enabled") === "true";
-      if (isPushEnabled && Notification.permission === "granted") {
+      const isGranted = Notification.permission === "granted";
+
+      if (isGranted) {
+        localStorage.setItem("ecoride_push_enabled", "true");
+      }
+
+      if ((isPushEnabled || isGranted) && isGranted) {
         try {
           const registration = await navigator.serviceWorker.ready;
           let subscription = await registration.pushManager.getSubscription();
@@ -232,6 +239,7 @@ export default function ServiceWorkerRegister() {
               subscription,
             }),
           });
+          console.log(`📡 Auto-synced WebPush subscription for user ${currentUser.id}`);
         } catch (err) {
           console.error("Auto-sync push subscription error:", err);
         }

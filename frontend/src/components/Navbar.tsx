@@ -2,12 +2,13 @@
 
 import React, { useState } from "react";
 import { useAppState } from "@/context/StateContext";
-import { Bell, Shield, User, Leaf, Award, ChevronDown, Check, Trash, MapPin, Loader2, Navigation } from "lucide-react";
+import { Bell, Shield, User, Leaf, Award, ChevronDown, Check, Trash, MapPin, Loader2, Navigation, Share2, Copy } from "lucide-react";
 
 export default function Navbar() {
   const { currentUser, role, setRole, notifications, markNotificationsRead, clearNotifications, employees, switchUser, logout, isSupabaseConfigured, syncError, activeCity, setActiveCity, purgeAllRideDataAndResetEsg } = useAppState();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [showCityPopup, setShowCityPopup] = useState(false);
   const [customCityValue, setCustomCityValue] = useState("");
 
@@ -470,6 +471,42 @@ export default function Navbar() {
                       className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-900/50 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
                     >
                       ✏️ Edit Profile
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const shareUrl = typeof window !== "undefined" ? window.location.origin : "https://frontend-lilac-nine-94.vercel.app";
+                        if (typeof navigator !== "undefined" && navigator.share) {
+                          try {
+                            await navigator.share({
+                              title: "EcoRide Corporate Carpooling",
+                              text: "Join me on EcoRide for corporate carpooling & ESG carbon reduction!",
+                              url: shareUrl
+                            });
+                            setShowProfileMenu(false);
+                            return;
+                          } catch (err) {
+                            console.log("Native share cancelled or failed:", err);
+                          }
+                        }
+                        try {
+                          await navigator.clipboard.writeText(shareUrl);
+                          setCopiedShareLink(true);
+                          setTimeout(() => {
+                            setCopiedShareLink(false);
+                            setShowProfileMenu(false);
+                          }, 1500);
+                        } catch (err) {
+                          console.error("Failed to copy link:", err);
+                        }
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-900/50 rounded-xl transition-all flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">🔗 Share Web App Link</span>
+                      {copiedShareLink && (
+                        <span className="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 px-2 py-0.5 rounded-full font-black">
+                          Copied!
+                        </span>
+                      )}
                     </button>
                     <button
                       onClick={() => {
