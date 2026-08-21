@@ -4835,15 +4835,10 @@ export default function HomePage() {
 
       {/* Bottom status signature */}
       <footer className="py-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 text-center text-[10px] text-slate-400 font-semibold flex flex-col items-center justify-center gap-2">
-          <div className="flex items-center gap-1.5 flex-wrap justify-center text-slate-500 dark:text-slate-400">
-            <span>Made with</span>
-            <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse inline-block mx-0.5" />
-            <span>for Corporate Sustainability &amp; ESG</span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="italic font-normal text-slate-500 dark:text-slate-400">Developed by Mindly Consulting</span>
-          </div>
+        <div className="max-w-7xl mx-auto px-4 text-center text-[10px] text-slate-400 font-semibold flex flex-wrap items-center justify-center gap-2">
+          {/* Version & Up to Date Badge */}
           <button
+            type="button"
             onClick={() => {
               if (appVersionInfo.isOutdated) {
                 window.dispatchEvent(new CustomEvent("pwa-force-reload", { detail: { version: appVersionInfo.latest } }));
@@ -4851,25 +4846,31 @@ export default function HomePage() {
                 window.dispatchEvent(new CustomEvent("check-pwa-update"));
               }
             }}
-            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-extrabold transition-all cursor-pointer shadow-sm ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
               appVersionInfo.isOutdated
-                ? "bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/40 shadow-amber-500/10 animate-pulse hover:bg-amber-500/25"
-                : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/40 animate-pulse"
+                : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800"
             }`}
             title={appVersionInfo.isOutdated ? "New update available! Click to refresh now." : "Click to check for app updates"}
           >
-            <span className={`h-2 w-2 rounded-full ${appVersionInfo.isOutdated ? "bg-amber-400 animate-ping" : "bg-emerald-500"}`} />
-            <span>EcoRide Production {appVersionInfo.current.startsWith("v") ? appVersionInfo.current : `v${appVersionInfo.current}`}</span>
+            <span className={`h-1.5 w-1.5 rounded-full ${appVersionInfo.isOutdated ? "bg-amber-400 animate-ping" : "bg-emerald-500"}`} />
+            <span>{appVersionInfo.current.startsWith("v") ? appVersionInfo.current : `v${appVersionInfo.current}`}</span>
             {appVersionInfo.isOutdated ? (
-              <span className="bg-amber-500/30 text-amber-600 dark:text-amber-300 text-[9px] px-2 py-0.5 rounded-full font-extrabold flex items-center gap-1">
-                ⚡ Update Available (Click to Refresh)
-              </span>
+              <span className="text-[9px] text-amber-500 font-bold">⚡ Update Available</span>
             ) : (
-              <span className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">
-                • Up to Date
-              </span>
+              <span className="text-[9px] text-slate-400 dark:text-slate-500 font-normal">(Up to Date)</span>
             )}
           </button>
+
+          <span className="text-slate-300 dark:text-slate-700">•</span>
+
+          <span className="italic font-normal text-slate-500 dark:text-slate-400">Developed by Mindly Consulting</span>
+
+          <span className="text-slate-300 dark:text-slate-700">•</span>
+
+          <span className="flex items-center gap-1">
+            Made with <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse inline-block" /> for Corporate Sustainability &amp; ESG
+          </span>
         </div>
       </footer>
 

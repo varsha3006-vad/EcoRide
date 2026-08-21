@@ -156,16 +156,17 @@ export default function PrivacyPage() {
         </div>
 
         {/* Footer Attribution */}
-        <footer className="mt-12 pt-6 border-t border-slate-800 text-center text-[10px] text-slate-400 font-semibold space-y-2">
-          <div className="flex items-center justify-center gap-1.5 flex-wrap text-slate-400">
-            <span>Corporate Sustainability &amp; ESG Platform</span>
+        <footer className="mt-12 pt-6 border-t border-slate-800 text-center text-[10px] text-slate-400 font-semibold">
+          <div className="flex items-center justify-center gap-2 flex-wrap text-slate-400">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-slate-400 border border-slate-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>v1.3.1</span>
+              <span className="text-[9px] text-slate-500 font-normal">(Up to Date)</span>
+            </div>
             <span>•</span>
             <span className="italic font-normal text-slate-400">Developed by Mindly Consulting</span>
-          </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-extrabold bg-slate-900 text-slate-400 border border-slate-800">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span>EcoRide Production v1.3.1</span>
-            <span className="text-[9px] text-slate-500 font-medium">• Up to Date</span>
+            <span>•</span>
+            <span>Corporate Sustainability &amp; ESG Platform</span>
           </div>
         </footer>
 
