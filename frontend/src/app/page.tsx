@@ -2787,174 +2787,77 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                {/* AI Smart Route Matching Engine Widget for Host Drivers */}
-                <SmartRouteMatchesWidget
-                  rides={rides}
-                  commuteRequests={commuteRequests}
-                  currentUserId={currentUser?.id || ""}
-                  onProposeRide={(req, ride) => {
-                    setProposingToRequest(req);
-                    setProposalRideId(ride.id);
-                  }}
-                />
+                {/* Mobile Active Tab Indicator Header (sm:hidden) */}
+                <div className="sm:hidden flex items-center justify-between px-4 py-2 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                  <span className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                    {activeMobileTab === "find_offer" && "🚗 Find & Offer Commutes"}
+                    {activeMobileTab === "my_rides" && "📅 My Rides (Active Schedule)"}
+                    {activeMobileTab === "colleagues" && "🤝 Colleagues Looking for Pickup"}
+                    {activeMobileTab === "my_requests" && "⌛ My Pending Requests"}
+                  </span>
+                  <span className="text-[9px] bg-brand-green-600 text-white font-extrabold px-2 py-0.5 rounded-full">
+                    Active View
+                  </span>
+                </div>
 
-                {/* PWA Install Banner */}
-                {showInstallBanner && (
-                  <div className="glass-panel p-4 rounded-2xl border border-brand-green-500/20 bg-brand-green-500/5 dark:bg-brand-green-950/10 flex items-center justify-between gap-3 text-left animate-slide-up shadow-sm">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="text-lg p-2 rounded-xl bg-brand-green-500/10 text-brand-green-600 dark:text-brand-green-400 mt-0.5 flex-shrink-0">
-                        📱
-                      </span>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-800 dark:text-white">Install Ecoride App Shortcut</h4>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                          Add the Ecoride link to your home screen for quick, one-tap mobile access.
+                {/* TAB 1: FIND & OFFER */}
+                <div className={`space-y-6 ${activeMobileTab === "find_offer" ? "block" : "hidden sm:block"}`}>
+                  {/* Stacking Offer / Join Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Offer a Ride Card */}
+                    <div
+                      role="button"
+                      onClick={() => {
+                        setActiveWizard("host");
+                      }}
+                      className="group relative flex items-center justify-between p-6 rounded-3xl bg-gradient-to-tr from-brand-green-600 to-brand-green-500 text-white shadow-xl hover:brightness-105 transition-all cursor-pointer overflow-hidden"
+                    >
+                      <div className="z-10 text-left">
+                        <span className="inline-block bg-white/20 text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
+                          Host Commuters
+                        </span>
+                        <h3 className="text-lg font-extrabold tracking-tight">Offer a Ride</h3>
+                        <p className="text-[11px] text-brand-green-50 mt-1 max-w-[220px] leading-relaxed">
+                          Share your route, reduce corporate congestion, and earn ESG credits.
                         </p>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button
-                        onClick={handleInstallClick}
-                        className="px-3 py-1.5 rounded-xl bg-brand-green-600 hover:bg-brand-green-700 text-white text-[10px] font-bold cursor-pointer transition-all shadow-sm flex-shrink-0"
-                      >
-                        Install
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowInstallBanner(false);
-                          localStorage.setItem("ecoride_pwa_dismissed", "true");
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-650 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors flex-shrink-0"
-                        title="Dismiss"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Stranded Passenger Auto-Reactivation Rescue Banner */}
-                {(() => {
-                  const urgentReq = commuteRequests.find(cr => 
-                    cr.requesterId === currentUser.id && 
-                    cr.urgent && 
-                    cr.status === "Pending" &&
-                    !myUpcomingTrips.some(t => isUserPassenger(t) && (t.status?.toLowerCase() === "published" || t.status?.toLowerCase() === "started"))
-                  );
-                  if (!urgentReq) return null;
-                  const altRides = rides.filter(r => r.status === "Published" && r.seatsAvailable > 0 && r.hostId !== currentUser.id && (r.destination.toLowerCase().includes(urgentReq.destination.toLowerCase()) || urgentReq.destination.toLowerCase().includes(r.destination.toLowerCase())));
-
-                  return (
-                    <div className="glass-panel p-5 rounded-3xl border-2 border-amber-500/40 bg-amber-500/10 dark:bg-amber-950/20 text-left space-y-3 animate-slide-up shadow-xl">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <span className="text-xl p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 mt-0.5">
-                            🚨
-                          </span>
-                          <div>
-                            <h4 className="text-xs sm:text-sm font-extrabold text-amber-800 dark:text-amber-300">
-                              Colleague Host Cancelled Your Ride to {urgentReq.destination}
-                            </h4>
-                            <p className="text-[10px] text-slate-650 dark:text-slate-350 text-slate-600 font-medium mt-0.5 leading-relaxed">
-                              Your previous colleague host cancelled the commute. Your pickup request has been auto-reactivated with <strong className="text-amber-600 dark:text-amber-400 font-bold">Urgent Priority</strong> for all region colleagues.
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => withdrawCommuteRequest(urgentReq.id)}
-                          className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-bold cursor-pointer transition-all shadow-sm flex items-center gap-1 flex-shrink-0"
-                        >
-                          ✖️ Withdraw Request
-                        </button>
+                      <div className="z-10 bg-white/10 p-3 rounded-2xl group-hover:scale-110 transition-transform">
+                        <Car className="h-7 w-7 text-white" />
                       </div>
+                      <div className="absolute right-0 bottom-0 opacity-10 translate-x-6 translate-y-6 select-none scale-150">
+                        <Car className="h-32 w-32" />
+                      </div>
+                    </div>
 
-                      {altRides.length > 0 && (
-                        <div className="border-t border-amber-500/20 pt-3 space-y-2">
-                          <p className="text-[9px] font-extrabold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                            ⚡ Recommended Alternative Colleagues Heading To {urgentReq.destination}:
-                          </p>
-                          <div className="grid grid-cols-1 gap-2">
-                            {altRides.slice(0, 2).map(r => (
-                              <div key={r.id} className="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/50 dark:border-slate-800/50 flex items-center justify-between gap-3 shadow-sm">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-lg">{getMaskedHostAvatar(r, currentUser.id)}</span>
-                                  <div>
-                                    <h5 className="text-[11px] font-bold text-slate-800 dark:text-white">
-                                      {getMaskedHostName(r, currentUser.id)} <span className="text-[9px] text-slate-500 font-normal">({r.hostDept})</span>
-                                    </h5>
-                                    <p className="text-[9px] text-slate-500 font-semibold mt-0.5">
-                                      Departure: ⏱️ {r.departureTime} • Vacant Seats: {r.seatsAvailable}
-                                    </p>
-                                  </div>
-                                </div>
-                                <button
-                                  onClick={() => setJoiningRide(r)}
-                                  className="px-3 py-1.5 rounded-xl bg-brand-blue-600 hover:bg-brand-blue-700 text-white text-[10px] font-extrabold cursor-pointer transition-all shadow-sm flex-shrink-0"
-                                >
-                                  Join Alternative Ride
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Stacking Offer / Join Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Offer a Ride Card */}
-                  <div
-                    role="button"
-                    onClick={() => {
-                      setActiveWizard("host");
-                    }}
-                    className="group relative flex items-center justify-between p-6 rounded-3xl bg-gradient-to-tr from-brand-green-600 to-brand-green-500 text-white shadow-xl hover:brightness-105 transition-all cursor-pointer overflow-hidden"
-                  >
-                    <div className="z-10 text-left">
-                      <span className="inline-block bg-white/20 text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
-                        Host Commuters
-                      </span>
-                      <h3 className="text-lg font-extrabold tracking-tight">Offer a Ride</h3>
-                      <p className="text-[11px] text-brand-green-50 mt-1 max-w-[220px] leading-relaxed">
-                        Share your route, reduce corporate congestion, and earn ESG credits.
-                      </p>
-                    </div>
-                    <div className="z-10 bg-white/10 p-3 rounded-2xl group-hover:scale-110 transition-transform">
-                      <Car className="h-7 w-7 text-white" />
-                    </div>
-                    <div className="absolute right-0 bottom-0 opacity-10 translate-x-6 translate-y-6 select-none scale-150">
-                      <Car className="h-32 w-32" />
-                    </div>
-                  </div>
-
-                  {/* Join a Ride Card */}
-                  <div
-                    role="button"
-                    onClick={() => setActiveWizard("join")}
-                    className="group relative flex items-center justify-between p-6 rounded-3xl bg-gradient-to-tr from-brand-blue-600 to-brand-blue-500 text-white shadow-xl hover:brightness-105 transition-all cursor-pointer overflow-hidden"
-                  >
-                    <div className="z-10 text-left">
-                      <span className="inline-block bg-white/20 text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
-                        Carpool Group
-                      </span>
-                      <h3 className="text-lg font-extrabold tracking-tight">Join a Ride</h3>
-                      <p className="text-[11px] text-brand-blue-50 mt-1 max-w-[220px] leading-relaxed">
-                        Filter by location or department, jump in, and skip parking hassles.
-                      </p>
-                    </div>
-                    <div className="z-10 bg-white/10 p-3 rounded-2xl group-hover:scale-110 transition-transform">
-                      <Search className="h-7 w-7 text-white" />
-                    </div>
-                    <div className="absolute right-0 bottom-0 opacity-10 translate-x-6 translate-y-6 select-none scale-150">
-                      <Search className="h-32 w-32" />
+                    {/* Join a Ride Card */}
+                    <div
+                      role="button"
+                      onClick={() => setActiveWizard("join")}
+                      className="group relative flex items-center justify-between p-6 rounded-3xl bg-gradient-to-tr from-brand-blue-600 to-brand-blue-500 text-white shadow-xl hover:brightness-105 transition-all cursor-pointer overflow-hidden"
+                    >
+                      <div className="z-10 text-left">
+                        <span className="inline-block bg-white/20 text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
+                          Carpool Group
+                        </span>
+                        <h3 className="text-lg font-extrabold tracking-tight">Join a Ride</h3>
+                        <p className="text-[11px] text-brand-blue-50 mt-1 max-w-[220px] leading-relaxed">
+                          Filter by location or department, jump in, and skip parking hassles.
+                        </p>
+                      </div>
+                      <div className="z-10 bg-white/10 p-3 rounded-2xl group-hover:scale-110 transition-transform">
+                        <Search className="h-7 w-7 text-white" />
+                      </div>
+                      <div className="absolute right-0 bottom-0 opacity-10 translate-x-6 translate-y-6 select-none scale-150">
+                        <Search className="h-32 w-32" />
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* My Rides Section (Active Commute Schedule) */}
-                <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
+                {/* TAB 2: MY RIDES */}
+                <div className={`space-y-6 ${activeMobileTab === "my_rides" ? "block" : "hidden sm:block"}`}>
+                  {/* My Rides Section (Active Commute Schedule) */}
+                  <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
                   
                   <div className="flex items-center justify-between border-b pb-3">
                     <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
@@ -3552,218 +3455,281 @@ export default function HomePage() {
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* My Pickup Requests & Received Proposals */}
-                {commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending").length > 0 && (
+                {/* TAB 4: MY REQUESTS (Part 1: My Pickup Requests) */}
+                <div className={`space-y-6 ${activeMobileTab === "my_requests" ? "block" : "hidden sm:block"}`}>
+                  {commuteRequests.filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending").length > 0 && (
+                    <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                          <Plus className="h-4 w-4 text-brand-green-500" /> My Pickup Requests & Proposals
+                        </h3>
+                      </div>
+
+                      <div className="space-y-4 divide-y divide-slate-100 dark:divide-slate-800/60">
+                        {commuteRequests
+                          .filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending")
+                          .map((cr, idx) => {
+                            const proposalsForThisRequest = rideProposals.filter(p => p.requestId === cr.id);
+                            return (
+                              <div key={cr.id} className={`space-y-3 ${idx > 0 ? "pt-4" : ""}`}>
+                                <div className="flex items-center justify-between gap-3">
+                                  <div>
+                                    <h4 className="text-xs font-bold text-slate-800 dark:text-white">
+                                      {cr.pickup} → {cr.destination}
+                                    </h4>
+                                    <p className="text-[9px] text-slate-500 font-semibold mt-0.5">
+                                      Desired pickup: {formatRideDate(cr.rideDate)} at {cr.desiredTime} • Seats: {cr.seatsNeeded} • Status:{" "}
+                                      <span className={`font-bold ${cr.status === "Matched" ? "text-emerald-600" : "text-amber-500"}`}>{cr.status}</span>
+                                      {cr.cancelledByDriver && (
+                                        <span className="ml-2 text-[9px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-black animate-pulse inline-flex items-center gap-1">
+                                          🚨 Previous Driver Cancelled — Request Reactivated for Other Drivers
+                                        </span>
+                                      )}
+                                    </p>
+                                  </div>
+                                  {cr.status === "Pending" && (
+                                    <button
+                                      onClick={() => withdrawCommuteRequest(cr.id)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1 shadow-sm flex-shrink-0"
+                                    >
+                                      ✖️ Withdraw Request
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* Received Proposals list */}
+                                {proposalsForThisRequest.length > 0 && (
+                                  <div className="pl-4 border-l-2 border-brand-green-500/20 space-y-2 mt-2">
+                                    <h5 className="text-[10px] font-bold text-brand-green-600 uppercase tracking-wider">Received Driver Offers</h5>
+                                    <div className="grid grid-cols-1 gap-2">
+                                      {proposalsForThisRequest.map(prop => (
+                                        <div key={prop.id} className="p-3 rounded-xl bg-slate-550 dark:bg-slate-905 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-lg">{prop.hostAvatar || "🚗"}</span>
+                                            <div>
+                                              <h6 className="text-[10px] font-bold text-slate-800 dark:text-white">
+                                                {prop.status === "Accepted" ? prop.hostName : `Verified Driver (${prop.hostDept || "Corporate"})`}
+                                              </h6>
+                                              <p className="text-[9px] text-slate-500 mt-0.5">
+                                                Proposed time: <strong className="text-slate-700 dark:text-slate-300">{prop.proposedDepartureTime}</strong>{" "}
+                                                ({prop.proposedTimeOffset === 0 ? "on time" : `${prop.proposedTimeOffset > 0 ? "+" : ""}${prop.proposedTimeOffset} mins`})
+                                              </p>
+                                            </div>
+                                          </div>
+
+                                          <div className="flex items-center gap-1.5">
+                                            {prop.status === "Pending" && cr.status === "Pending" ? (
+                                              <>
+                                                <button
+                                                  onClick={() => acceptRideProposal(prop.id)}
+                                                  className="px-2.5 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[9px] font-bold cursor-pointer transition-all"
+                                                >
+                                                  Accept
+                                                </button>
+                                                <button
+                                                  onClick={() => setDecliningProposal(prop)}
+                                                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[9px] font-bold cursor-pointer transition-all"
+                                                >
+                                                  Decline
+                                                </button>
+                                              </>
+                                            ) : (
+                                              <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
+                                                prop.status === "Accepted"
+                                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400"
+                                                  : "bg-slate-100 text-slate-400 dark:bg-slate-900"
+                                              }`}>
+                                                {prop.status}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* My Pending Join Requests block */}
                   <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
                     <div className="flex items-center justify-between border-b pb-3">
                       <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                        <Plus className="h-4 w-4 text-brand-green-500" /> My Pickup Requests & Proposals
+                        <Clock className="h-4 w-4 text-brand-blue-500" /> My Pending Join Requests
                       </h3>
                     </div>
 
-                    <div className="space-y-4 divide-y divide-slate-100 dark:divide-slate-800/60">
-                      {commuteRequests
-                        .filter(cr => cr.requesterId === currentUser.id && cr.status === "Pending")
-                        .map((cr, idx) => {
-                          const proposalsForThisRequest = rideProposals.filter(p => p.requestId === cr.id);
-                          return (
-                            <div key={cr.id} className={`space-y-3 ${idx > 0 ? "pt-4" : ""}`}>
-                              <div className="flex items-center justify-between gap-3">
+                    {(() => {
+                      const myJoinReqs = requests.filter(r => r.requesterId === currentUser.id);
+                      if (myJoinReqs.length === 0) {
+                        return (
+                          <div className="py-8 text-center text-xs text-slate-400">
+                            You have no active join requests to host rides.
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-3">
+                          {myJoinReqs.map(r => {
+                            const targetRide = rides.find(tr => tr.id === r.rideId);
+                            return (
+                              <div key={r.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3 text-xs">
                                 <div>
-                                  <h4 className="text-xs font-bold text-slate-800 dark:text-white">
-                                    {cr.pickup} → {cr.destination}
-                                  </h4>
-                                  <p className="text-[9px] text-slate-500 font-semibold mt-0.5">
-                                    Desired pickup: {formatRideDate(cr.rideDate)} at {cr.desiredTime} • Seats: {cr.seatsNeeded} • Status:{" "}
-                                    <span className={`font-bold ${cr.status === "Matched" ? "text-emerald-600" : "text-amber-500"}`}>{cr.status}</span>
-                                    {cr.cancelledByDriver && (
-                                      <span className="ml-2 text-[9px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-black animate-pulse inline-flex items-center gap-1">
-                                        🚨 Previous Driver Cancelled — Request Reactivated for Other Drivers
-                                      </span>
-                                    )}
+                                  <p className="font-extrabold text-slate-800 dark:text-white">
+                                    Join Request to {targetRide ? getMaskedHostName(targetRide, currentUser.id) : "Host"}
                                   </p>
+                                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5">📍 Pickup: {r.pickup}</p>
                                 </div>
-                                {cr.status === "Pending" && (
-                                  <button
-                                    onClick={() => withdrawCommuteRequest(cr.id)}
-                                    className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1 shadow-sm flex-shrink-0"
-                                  >
-                                    ✖️ Withdraw Request
-                                  </button>
-                                )}
+                                <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                                  r.status === "Accepted"
+                                    ? "bg-emerald-50 text-emerald-600 border-emerald-200/30"
+                                    : r.status === "Pending"
+                                      ? "bg-amber-50 text-amber-600 border-amber-200/30"
+                                      : "bg-slate-100 text-slate-600 border-slate-200/20"
+                                }`}>
+                                  {r.status}
+                                </span>
                               </div>
-
-                              {/* Received Proposals list */}
-                              {proposalsForThisRequest.length > 0 && (
-                                <div className="pl-4 border-l-2 border-brand-green-500/20 space-y-2 mt-2">
-                                  <h5 className="text-[10px] font-bold text-brand-green-600 uppercase tracking-wider">Received Driver Offers</h5>
-                                  <div className="grid grid-cols-1 gap-2">
-                                    {proposalsForThisRequest.map(prop => (
-                                      <div key={prop.id} className="p-3 rounded-xl bg-slate-550 dark:bg-slate-905 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/40 flex items-center justify-between gap-3">
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-lg">{prop.hostAvatar || "🚗"}</span>
-                                          <div>
-                                            <h6 className="text-[10px] font-bold text-slate-800 dark:text-white">
-                                              {prop.status === "Accepted" ? prop.hostName : `Verified Driver (${prop.hostDept || "Corporate"})`}
-                                            </h6>
-                                            <p className="text-[9px] text-slate-500 mt-0.5">
-                                              Proposed time: <strong className="text-slate-700 dark:text-slate-300">{prop.proposedDepartureTime}</strong>{" "}
-                                              ({prop.proposedTimeOffset === 0 ? "on time" : `${prop.proposedTimeOffset > 0 ? "+" : ""}${prop.proposedTimeOffset} mins`})
-                                            </p>
-                                          </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5">
-                                          {prop.status === "Pending" && cr.status === "Pending" ? (
-                                            <>
-                                              <button
-                                                onClick={() => acceptRideProposal(prop.id)}
-                                                className="px-2.5 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[9px] font-bold cursor-pointer transition-all"
-                                              >
-                                                Accept
-                                              </button>
-                                              <button
-                                                 onClick={() => setDecliningProposal(prop)}
-                                                className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[9px] font-bold cursor-pointer transition-all"
-                                              >
-                                                Decline
-                                              </button>
-                                            </>
-                                          ) : (
-                                            <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
-                                              prop.status === "Accepted"
-                                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400"
-                                                : "bg-slate-100 text-slate-400 dark:bg-slate-900"
-                                            }`}>
-                                              {prop.status}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                    </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </div>
-                )}
+                </div>
 
-                {/* Colleagues Looking for Pickup Feed */}
-                <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
-                  <div className="flex items-center justify-between border-b pb-3">
-                    <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                      <Users className="h-4 w-4 text-brand-green-500" /> Colleagues Looking for Pickup ({activeCity})
-                    </h3>
-                  </div>
+                {/* TAB 3: COLLEAGUES LOOKING FOR PICKUP & AI MATCHES */}
+                <div className={`space-y-6 ${activeMobileTab === "colleagues" ? "block" : "hidden sm:block"}`}>
+                  {/* AI Smart Route Matching Engine Widget for Host Drivers */}
+                  <SmartRouteMatchesWidget
+                    rides={rides}
+                    commuteRequests={commuteRequests}
+                    currentUserId={currentUser?.id || ""}
+                    onProposeRide={(req, ride) => {
+                      setProposingToRequest(req);
+                      setProposalRideId(ride.id);
+                    }}
+                  />
 
-                  {commuteRequests.filter(cr => {
-                    if (cr.requesterId === currentUser.id) return false;
-                    if (cr.status !== "Pending") return false;
-                    // Exclude any request where current driver has ALREADY interacted (Pending, Accepted, Declined, or Cancelled)
-                    const hasDriverHistory = rideProposals.some(p => p.requestId === cr.id && p.hostId === currentUser.id);
-                    if (hasDriverHistory) return false;
-                    if (!cr.city) return true;
-                    return cr.city.toLowerCase() === activeCity.toLowerCase() ||
-                      cr.pickup.toLowerCase().includes(activeCity.toLowerCase()) ||
-                      cr.destination.toLowerCase().includes(activeCity.toLowerCase());
-                  }).length === 0 ? (
-                    <div className="py-8 text-center text-xs text-slate-400">
-                      No pending pickup requests in {activeCity}. Share your route or invite colleagues!
+                  {/* Colleagues Looking for Pickup Feed */}
+                  <div className="glass-panel p-5 rounded-3xl border border-slate-200/50 dark:border-slate-800/40 space-y-5 bg-white dark:bg-slate-950/20">
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                        <Users className="h-4 w-4 text-brand-green-500" /> Colleagues Looking for Pickup ({activeCity})
+                      </h3>
                     </div>
-                  ) : (
-                    <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-                      {commuteRequests
-                        .filter(cr => {
-                          if (cr.requesterId === currentUser.id) return false;
-                          if (cr.status !== "Pending") return false;
-                          // Exclude any request where current driver has ALREADY interacted (Pending, Accepted, Declined, or Cancelled)
-                          const hasDriverHistory = rideProposals.some(p => p.requestId === cr.id && p.hostId === currentUser.id);
-                          if (hasDriverHistory) return false;
-                          if (!cr.city) return true;
-                          return cr.city.toLowerCase() === activeCity.toLowerCase() ||
-                            cr.pickup.toLowerCase().includes(activeCity.toLowerCase()) ||
-                            cr.destination.toLowerCase().includes(activeCity.toLowerCase());
-                        })
-                        .map(cr => {
-                          const activeProposal = rideProposals.find(p => p.requestId === cr.id && p.hostId === currentUser.id && p.status !== "Cancelled" && p.status !== "Declined");
-                          return (
-                            <div key={cr.id} className={`p-4 rounded-2xl border flex items-center justify-between gap-4 animate-fade-in ${
-                              cr.urgent
-                                ? "bg-amber-500/10 border-amber-500/30 dark:bg-amber-950/20"
-                                : "bg-slate-50 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/40"
-                            }`}>
-                              <div className="flex items-center gap-3">
-                                <span className="text-2xl">{cr.requesterAvatar || "👤"}</span>
-                                <div>
-                                  <h4 className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5 flex-wrap">
-                                    <span>{cr.requesterName || "Colleague Passenger"}</span>
-                                    {cr.urgent && (
-                                      <span className="text-[8px] bg-amber-500 text-white dark:bg-amber-600 px-2 py-0.5 rounded-full font-black animate-pulse flex items-center gap-1">
-                                        🚨 Urgent (Colleague Cancelled)
+
+                    {commuteRequests.filter(cr => {
+                      if (cr.requesterId === currentUser.id) return false;
+                      if (cr.status !== "Pending") return false;
+                      // Exclude any request where current driver has ALREADY interacted (Pending, Accepted, Declined, or Cancelled)
+                      const hasDriverHistory = rideProposals.some(p => p.requestId === cr.id && p.hostId === currentUser.id);
+                      if (hasDriverHistory) return false;
+                      if (!cr.city) return true;
+                      return cr.city.toLowerCase() === activeCity.toLowerCase() ||
+                        cr.pickup.toLowerCase().includes(activeCity.toLowerCase()) ||
+                        cr.destination.toLowerCase().includes(activeCity.toLowerCase());
+                    }).length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-400">
+                        No pending pickup requests in {activeCity}. Share your route or invite colleagues!
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                        {commuteRequests
+                          .filter(cr => {
+                            if (cr.requesterId === currentUser.id) return false;
+                            if (cr.status !== "Pending") return false;
+                            // Exclude any request where current driver has ALREADY interacted (Pending, Accepted, Declined, or Cancelled)
+                            const hasDriverHistory = rideProposals.some(p => p.requestId === cr.id && p.hostId === currentUser.id);
+                            if (hasDriverHistory) return false;
+                            if (!cr.city) return true;
+                            return cr.city.toLowerCase() === activeCity.toLowerCase() ||
+                              cr.pickup.toLowerCase().includes(activeCity.toLowerCase()) ||
+                              cr.destination.toLowerCase().includes(activeCity.toLowerCase());
+                          })
+                          .map(cr => {
+                            const activeProposal = rideProposals.find(p => p.requestId === cr.id && p.hostId === currentUser.id && p.status !== "Cancelled" && p.status !== "Declined");
+                            return (
+                              <div key={cr.id} className={`p-4 rounded-2xl border flex items-center justify-between gap-4 animate-fade-in ${
+                                cr.urgent
+                                  ? "bg-amber-500/10 border-amber-500/30 dark:bg-amber-950/20"
+                                  : "bg-slate-50 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/40"
+                              }`}>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-2xl">{cr.requesterAvatar || "👤"}</span>
+                                  <div>
+                                    <h4 className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                      <span>{cr.requesterName || "Colleague Passenger"}</span>
+                                      {cr.urgent && (
+                                        <span className="text-[8px] bg-amber-500 text-white dark:bg-amber-600 px-2 py-0.5 rounded-full font-black animate-pulse flex items-center gap-1">
+                                          🚨 Urgent (Colleague Cancelled)
+                                        </span>
+                                      )}
+                                    </h4>
+                                    <p className="text-[10px] text-slate-550 dark:text-slate-350 font-bold">{cr.pickup} → {cr.destination}</p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
+                                        📅 {formatRideDate(cr.rideDate)}
                                       </span>
-                                    )}
-                                  </h4>
-                                  <p className="text-[10px] text-slate-550 dark:text-slate-350 font-bold">{cr.pickup} → {cr.destination}</p>
-                                  <div className="flex items-center gap-2 mt-1">
-                                    <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
-                                      📅 {formatRideDate(cr.rideDate)}
-                                    </span>
-                                    <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
-                                      ⏰ Desired: {cr.desiredTime}
-                                    </span>
-                                    <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
-                                      👥 Seats: {cr.seatsNeeded}
-                                    </span>
+                                      <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
+                                        ⏰ Desired: {cr.desiredTime}
+                                      </span>
+                                      <span className="text-[9px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">
+                                        👥 Seats: {cr.seatsNeeded}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <div className="text-right">
-                                {activeProposal ? (
-                                  <span className={`inline-block text-[10px] font-bold px-2.5 py-1.5 rounded-lg border ${
-                                    activeProposal.status === "Accepted"
-                                      ? "bg-emerald-50 text-emerald-600 border-emerald-200/30"
-                                      : "bg-amber-50 text-amber-600 border-amber-200/30"
-                                  }`}>
-                                    Offer Sent ({activeProposal.status})
-                                  </span>
-                                ) : (() => {
-                                  const driverActiveRides = rides.filter(r => r.hostId === currentUser.id && r.status !== "Completed" && r.status !== "Cancelled");
-                                  const hasSeatsAvailable = driverActiveRides.length === 0 || driverActiveRides.some(r => r.seatsAvailable > 0);
-                                  if (!hasSeatsAvailable) {
+                                <div className="text-right">
+                                  {activeProposal ? (
+                                    <span className={`inline-block text-[10px] font-bold px-2.5 py-1.5 rounded-lg border ${
+                                      activeProposal.status === "Accepted"
+                                        ? "bg-emerald-50 text-emerald-600 border-emerald-200/30"
+                                        : "bg-amber-50 text-amber-600 border-amber-200/30"
+                                    }`}>
+                                      Offer Sent ({activeProposal.status})
+                                    </span>
+                                  ) : (() => {
+                                    const driverActiveRides = rides.filter(r => r.hostId === currentUser.id && r.status !== "Completed" && r.status !== "Cancelled");
+                                    const hasSeatsAvailable = driverActiveRides.length === 0 || driverActiveRides.some(r => r.seatsAvailable > 0);
+                                    if (!hasSeatsAvailable) {
+                                      return (
+                                        <span className="inline-block text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 text-slate-400 border border-slate-200/20" title="Your published ride is full">
+                                          ⚠️ Ride Full (0 Seats)
+                                        </span>
+                                      );
+                                    }
                                     return (
-                                      <span className="inline-block text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 text-slate-400 border border-slate-200/20" title="Your published ride is full">
-                                        ⚠️ Ride Full (0 Seats)
-                                      </span>
+                                      <button
+                                        onClick={() => {
+                                          setProposingToRequest(cr);
+                                          setProposedTimeOffset(0);
+                                          const availableRide = driverActiveRides.find(r => r.seatsAvailable > 0);
+                                          setProposalRideId(availableRide ? availableRide.id : "new");
+                                          if (currentUser?.vehicles && currentUser.vehicles.length > 0) {
+                                            setProposalSelectedPlate(currentUser.vehicles[0].plateNumber);
+                                          }
+                                        }}
+                                        className="px-3 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[10px] font-bold transition-all cursor-pointer"
+                                      >
+                                        Offer Ride
+                                      </button>
                                     );
-                                  }
-                                  return (
-                                    <button
-                                      onClick={() => {
-                                        setProposingToRequest(cr);
-                                        setProposedTimeOffset(0);
-                                        const availableRide = driverActiveRides.find(r => r.seatsAvailable > 0);
-                                        setProposalRideId(availableRide ? availableRide.id : "new");
-                                        if (currentUser?.vehicles && currentUser.vehicles.length > 0) {
-                                          setProposalSelectedPlate(currentUser.vehicles[0].plateNumber);
-                                        }
-                                      }}
-                                      className="px-3 py-1.5 rounded-lg bg-brand-green-600 hover:bg-brand-green-700 text-white text-[10px] font-bold transition-all cursor-pointer"
-                                    >
-                                      Offer Ride
-                                    </button>
-                                  );
-                                })()}
+                                  })()}
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  )}
+                            );
+                          })}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
               </div>
