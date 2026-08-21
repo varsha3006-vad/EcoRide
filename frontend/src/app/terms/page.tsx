@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Landmark, Leaf } from "lucide-react";
+import { ArrowLeft, Landmark, Leaf, Heart } from "lucide-react";
 
 export default function TermsPage() {
   return (
@@ -140,7 +140,7 @@ export default function TermsPage() {
         </div>
 
         {/* Footer Attribution */}
-        <footer className="mt-12 pt-6 border-t border-slate-800 text-center text-[10px] text-slate-400 font-semibold">
+        <footer className="mt-12 pt-6 pb-8 border-t border-slate-800 text-center text-[10px] text-slate-400 font-semibold">
           <div className="flex items-center justify-center gap-2 flex-wrap text-slate-400">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-slate-400 border border-slate-800">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -150,7 +150,9 @@ export default function TermsPage() {
             <span>•</span>
             <span className="italic font-normal text-slate-400">Developed by Mindly Consulting</span>
             <span>•</span>
-            <span>Corporate Sustainability &amp; ESG Platform</span>
+            <span className="flex items-center gap-1">
+              Made with <Heart className="h-3 w-3 text-emerald-500 fill-emerald-500 animate-pulse inline-block" /> for Corporate Sustainability &amp; ESG
+            </span>
           </div>
         </footer>
 

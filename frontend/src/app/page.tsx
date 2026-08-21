@@ -4834,7 +4834,7 @@ export default function HomePage() {
       />
 
       {/* Bottom status signature */}
-      <footer className="py-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
+      <footer className="pt-6 pb-28 sm:pb-8 border-t border-slate-200/60 dark:border-slate-800/60 mt-auto">
         <div className="max-w-7xl mx-auto px-4 text-center text-[10px] text-slate-400 font-semibold flex flex-wrap items-center justify-center gap-2">
           {/* Version & Up to Date Badge */}
           <button
@@ -4869,7 +4869,7 @@ export default function HomePage() {
           <span className="text-slate-300 dark:text-slate-700">•</span>
 
           <span className="flex items-center gap-1">
-            Made with <Heart className="h-3 w-3 text-brand-green-500 fill-brand-green-500 animate-pulse inline-block" /> for Corporate Sustainability &amp; ESG
+            Made with <Heart className="h-3 w-3 text-emerald-500 fill-emerald-500 animate-pulse inline-block" /> for Corporate Sustainability &amp; ESG
           </span>
         </div>
       </footer>
