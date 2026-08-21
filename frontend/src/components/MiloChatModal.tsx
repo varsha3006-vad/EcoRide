@@ -9,7 +9,7 @@ import {
   MiloActionCardData
 } from "@/utils/miloIntentEngine";
 import {
-  Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX, X, Minus, RotateCcw, AlertTriangle, HelpCircle, Check, Settings, Bell, Calendar, Plus, RefreshCw
+  Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX, X, Minus, RotateCcw, AlertTriangle, HelpCircle, Check, Settings, Bell, Calendar, Plus, RefreshCw, Play
 } from "lucide-react";
 import Link from "next/link";
 import MandatoryTermsModal from "@/components/MandatoryTermsModal";
@@ -49,6 +49,11 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
+  // Indian Female Voice States
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoice, setSelectedVoice] = useState<SpeechSynthesisVoice | null>(null);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+
   const [messages, setMessages] = useState<MiloMessageThreadItem[]>([
     {
       id: "milo-welcome",
@@ -68,6 +73,44 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    const loadIndianVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return;
+
+      const indianVoices = voices.filter(v =>
+        v.lang.toLowerCase().includes("en-in") ||
+        v.lang.toLowerCase().includes("en_in") ||
+        v.name.toLowerCase().includes("india") ||
+        v.name.toLowerCase().includes("neerja") ||
+        v.name.toLowerCase().includes("heera") ||
+        v.name.toLowerCase().includes("veena") ||
+        v.name.toLowerCase().includes("rishi")
+      );
+
+      const voicesToUse = indianVoices.length > 0 ? indianVoices : voices.filter(v => v.lang.startsWith("en"));
+      setAvailableVoices(voicesToUse);
+
+      const defaultIndianFemale = voicesToUse.find(v =>
+        v.name.includes("Neerja") ||
+        v.name.includes("Heera") ||
+        (v.name.includes("Google") && v.lang.includes("in")) ||
+        v.name.includes("Veena")
+      ) || voicesToUse[0];
+
+      if (defaultIndianFemale) {
+        setSelectedVoice(defaultIndianFemale);
+      }
+    };
+
+    loadIndianVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadIndianVoices;
+    }
+  }, []);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -80,7 +123,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
 
   if (!isOpen) return null;
 
-  // Reset conversation memory
   const handleResetConversation = () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -104,8 +146,8 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     ]);
   };
 
-  // Text-to-Speech synthesis
-  const speakText = (text: string) => {
+  // Text-to-Speech synthesis using natural Indian Female Voice
+  const speakText = (text: string, customVoice?: SpeechSynthesisVoice) => {
     if (!isVoiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
     try {
@@ -117,9 +159,13 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
         .replace(/🤖|⚡|🌿|🏆|🌲|🚗|📍|🛡️|👩|🚨|🔢|💼|👋|💬/g, "");
 
       const utterance = new SpeechSynthesisUtterance(plainText);
-      utterance.rate = 1.0;
-      utterance.pitch = 1.0;
-      utterance.lang = "en-US";
+      const voiceToUse = customVoice || selectedVoice;
+      if (voiceToUse) {
+        utterance.voice = voiceToUse;
+      }
+      utterance.rate = 0.95; // Relaxed natural pacing
+      utterance.pitch = 1.05; // Warm Indian Female tone
+      utterance.lang = "en-IN";
 
       utterance.onstart = () => setIsSpeaking(true);
       utterance.onend = () => setIsSpeaking(false);
@@ -129,6 +175,12 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     } catch (e) {
       console.warn("Speech synthesis failed:", e);
     }
+  };
+
+  const playVoiceSample = (voice: SpeechSynthesisVoice) => {
+    setSelectedVoice(voice);
+    const sampleText = `Namaste ${currentUser.name}! I am MILO, your EcoRide Mobility Companion. How may I assist your commute today?`;
+    speakText(sampleText, voice);
   };
 
   // Speech-to-Text microphone listening
@@ -150,7 +202,7 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
-      recognition.lang = "en-US";
+      recognition.lang = "en-IN";
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -223,7 +275,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     }, 500);
   };
 
-  // Perform Real Backend Action for Joining Ride
   const handleJoinRideAction = async (targetRide: Ride) => {
     if (!hasAcceptedTerms) {
       setShowTermsModal(true);
@@ -233,7 +284,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     onClose();
   };
 
-  // Perform Real Backend Action for Publishing Ride Offer
   const handlePublishRideAction = async (draft: any) => {
     if (!hasAcceptedTerms) {
       setShowTermsModal(true);
@@ -261,7 +311,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     onClose();
   };
 
-  // Perform Real Backend Action for Cancelling Ride
   const handleCancelRideAction = (rideId: string) => {
     cancelRide(rideId, currentUser.id);
     handleSend("Show my rides");
@@ -269,7 +318,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
 
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 animate-fade-in select-none">
-      {/* Modal Container */}
       <div className="w-full max-w-2xl bg-slate-900 dark:bg-slate-950 rounded-3xl border-2 border-cyan-500/40 shadow-2xl overflow-hidden flex flex-col h-[92vh] max-h-[700px] relative">
         
         {/* Header Bar */}
@@ -290,12 +338,22 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                   ● Online
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 font-medium">Your smart ride-matching assistant</p>
+              <p className="text-[11px] text-slate-400 font-medium">Your smart ride-matching assistant • 🇮🇳 Indian Voice</p>
             </div>
           </div>
 
           {/* Action Icons Toolbar */}
           <div className="flex items-center gap-1.5">
+            {/* Indian Voice Selector Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowVoiceSettings(!showVoiceSettings)}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-750 text-cyan-400 border border-cyan-500/30 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+              title="Select Indian Female Voice Accent"
+            >
+              <span>🎙️ Voice</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -334,6 +392,57 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
           </div>
         </div>
 
+        {/* Indian Voice Sample Selector Dropdown Panel */}
+        {showVoiceSettings && (
+          <div className="bg-slate-950 border-b border-cyan-500/30 p-3 animate-fade-in text-xs space-y-2 flex-shrink-0 z-20">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white flex items-center gap-1.5">
+                🇮🇳 Select Natural Indian Female Voice Accent
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowVoiceSettings(false)}
+                className="text-slate-400 hover:text-white text-xs font-bold"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            <div className="space-y-1.5 max-h-32 overflow-y-auto">
+              {availableVoices.length === 0 ? (
+                <p className="text-slate-400 italic text-[11px]">Loading browser Indian voices...</p>
+              ) : (
+                availableVoices.map((voice, idx) => {
+                  const isSelected = selectedVoice?.name === voice.name;
+                  return (
+                    <div
+                      key={idx}
+                      className={`p-2 rounded-xl border flex items-center justify-between transition-all ${
+                        isSelected
+                          ? "bg-cyan-500/10 border-cyan-500/50 text-white font-extrabold"
+                          : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-850"
+                      }`}
+                    >
+                      <div className="truncate max-w-[70%]">
+                        <p className="truncate text-xs">{voice.name}</p>
+                        <p className="text-[10px] text-slate-500">{voice.lang} • Indian Female Accent</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => playVoiceSample(voice)}
+                        className="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-[10px] rounded-lg flex items-center gap-1 shadow-sm cursor-pointer"
+                      >
+                        <Play className="h-3 w-3" /> Test Voice Sample
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Chat Thread Messages Area */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-slate-800">
           {messages.map((msg) => {
@@ -358,12 +467,21 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                     }`}
                   >
                     <p className="whitespace-pre-line">{msg.text}</p>
+                    {isMilo && isVoiceEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => speakText(msg.text)}
+                        className="absolute top-2 right-2 p-1 text-slate-400 hover:text-emerald-400 transition-colors cursor-pointer"
+                        title="Replay Audio Voice"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Interactive Action Cards */}
                   {isMilo && msg.actionCard && (
                     <div className="mt-2 space-y-2 animate-scale-in">
-                      {/* 1. RIDE MATCHES CARD LIST */}
                       {msg.actionCard.type === "RIDE_MATCHES" && (
                         <div className="space-y-3">
                           {msg.actionCard.data.matches.map((item: any, idx: number) => (
@@ -416,7 +534,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
-                      {/* 2. OFFER CONFIRMATION CARD */}
                       {msg.actionCard.type === "OFFER_CONFIRMATION" && (
                         <div className="bg-slate-950/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl">
                           <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs border-b border-slate-800 pb-2">
@@ -446,7 +563,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
-                      {/* 3. CANCEL CONFIRMATION CARD */}
                       {msg.actionCard.type === "CANCEL_CONFIRMATION" && (
                         <div className="bg-slate-950/90 border border-rose-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl">
                           <div className="flex items-center gap-2 text-rose-400 font-bold text-xs border-b border-slate-800 pb-2">
@@ -471,7 +587,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
-                      {/* 4. MANDATORY TERMS REQUIRED CARD */}
                       {msg.actionCard.type === "SAFETY_TERMS_REQUIRED" && (
                         <div className="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-4 space-y-2.5 text-xs text-slate-200 shadow-xl">
                           <p className="text-amber-400 font-bold flex items-center gap-1.5">
@@ -490,7 +605,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
-                      {/* 5. EMERGENCY ALERT CARD */}
                       {msg.actionCard.type === "EMERGENCY_ALERT" && (
                         <div className="bg-rose-950/80 border border-rose-500/60 rounded-2xl p-4 space-y-2.5 text-xs text-white">
                           <p className="font-extrabold text-rose-300 flex items-center gap-2">
@@ -504,7 +618,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                     </div>
                   )}
 
-                  {/* Suggested Prompts Pills */}
                   {isMilo && msg.suggestedPrompts && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {msg.suggestedPrompts.map((prompt, idx) => (
@@ -534,7 +647,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
             );
           })}
 
-          {/* Typing Indicator */}
           {isTyping && (
             <div className="flex gap-3 items-center text-slate-400 text-xs animate-pulse">
               <div className="h-8 w-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
@@ -631,7 +743,6 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
         </div>
       </div>
 
-      {/* Mandatory Terms Modal trigger if terms not accepted */}
       {showTermsModal && (
         <MandatoryTermsModal onAccept={() => setShowTermsModal(false)} />
       )}

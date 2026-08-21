@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAppState, Ride, CommuteRequest } from "@/context/StateContext";
 import { processMiloQuery, MiloMessage, MILO_INITIAL_PROMPTS } from "@/utils/miloAiEngine";
-import { Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
+import { Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX, Play } from "lucide-react";
 import Link from "next/link";
 
 export const MiloChatAssistant: React.FC = () => {
@@ -14,6 +14,11 @@ export const MiloChatAssistant: React.FC = () => {
   const [isListening, setIsListening] = useState(false);
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
+
+  // Indian Female Voice States
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoice, setSelectedVoice] = useState<SpeechSynthesisVoice | null>(null);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
 
   const [messages, setMessages] = useState<MiloMessage[]>([
     {
@@ -27,6 +32,44 @@ export const MiloChatAssistant: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    const loadIndianVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return;
+
+      const indianVoices = voices.filter(v =>
+        v.lang.toLowerCase().includes("en-in") ||
+        v.lang.toLowerCase().includes("en_in") ||
+        v.name.toLowerCase().includes("india") ||
+        v.name.toLowerCase().includes("neerja") ||
+        v.name.toLowerCase().includes("heera") ||
+        v.name.toLowerCase().includes("veena") ||
+        v.name.toLowerCase().includes("rishi")
+      );
+
+      const voicesToUse = indianVoices.length > 0 ? indianVoices : voices.filter(v => v.lang.startsWith("en"));
+      setAvailableVoices(voicesToUse);
+
+      const defaultIndianFemale = voicesToUse.find(v =>
+        v.name.includes("Neerja") ||
+        v.name.includes("Heera") ||
+        (v.name.includes("Google") && v.lang.includes("in")) ||
+        v.name.includes("Veena")
+      ) || voicesToUse[0];
+
+      if (defaultIndianFemale) {
+        setSelectedVoice(defaultIndianFemale);
+      }
+    };
+
+    loadIndianVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadIndianVoices;
+    }
+  }, []);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -35,8 +78,8 @@ export const MiloChatAssistant: React.FC = () => {
     scrollToBottom();
   }, [messages, isTyping]);
 
-  // Clean text and synthesize AI voice output
-  const speakText = (text: string) => {
+  // Clean text and synthesize AI voice output using natural Indian Female Voice
+  const speakText = (text: string, customVoice?: SpeechSynthesisVoice) => {
     if (!isVoiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
     try {
@@ -48,9 +91,13 @@ export const MiloChatAssistant: React.FC = () => {
         .replace(/🤖|⚡|🌿|🏆|🌲|🚗|📍|🛡️|👩|🚨|🔢|💼|👋|💬/g, "");
 
       const utterance = new SpeechSynthesisUtterance(plainText);
-      utterance.rate = 1.0;
-      utterance.pitch = 1.0;
-      utterance.lang = "en-US";
+      const voiceToUse = customVoice || selectedVoice;
+      if (voiceToUse) {
+        utterance.voice = voiceToUse;
+      }
+      utterance.rate = 0.95; // Relaxed natural pacing
+      utterance.pitch = 1.05; // Warm Indian Female tone
+      utterance.lang = "en-IN";
 
       utterance.onstart = () => setIsSpeaking(true);
       utterance.onend = () => setIsSpeaking(false);
@@ -60,6 +107,12 @@ export const MiloChatAssistant: React.FC = () => {
     } catch (e) {
       console.warn("Speech synthesis failed:", e);
     }
+  };
+
+  const playVoiceSample = (voice: SpeechSynthesisVoice) => {
+    setSelectedVoice(voice);
+    const sampleText = `Namaste ${currentUser.name}! I am MILO, your EcoRide Mobility Companion. How may I assist your commute today?`;
+    speakText(sampleText, voice);
   };
 
   // Start speech-to-text microphone listening
@@ -81,7 +134,7 @@ export const MiloChatAssistant: React.FC = () => {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
-      recognition.lang = "en-US";
+      recognition.lang = "en-IN";
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -126,7 +179,6 @@ export const MiloChatAssistant: React.FC = () => {
     if (!textToSend) setInputQuery("");
     setIsTyping(true);
 
-    // Simulate natural AI thinking delay
     setTimeout(() => {
       const miloReply = processMiloQuery(
         query,
@@ -160,15 +212,24 @@ export const MiloChatAssistant: React.FC = () => {
                 MILO AI Voice Assistant
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1">
-                <Sparkles className="h-2.5 w-2.5" /> 🎙️ Speaking AI
+                <Sparkles className="h-2.5 w-2.5" /> 🇮🇳 Indian Voice
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-medium">Smart 2-Way Voice Commute Engine</p>
+            <p className="text-xs text-slate-400 font-medium">Natural Indian Female Speech Engine</p>
           </div>
         </div>
 
         {/* Header Voice Audio Controls */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowVoiceSettings(!showVoiceSettings)}
+            className="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-750 text-cyan-400 border border-cyan-500/30 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+            title="Select Indian Voice Accent"
+          >
+            <span>🎙️ Voice</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -194,6 +255,57 @@ export const MiloChatAssistant: React.FC = () => {
         </div>
       </div>
 
+      {/* Indian Voice Sample Selector Dropdown Panel */}
+      {showVoiceSettings && (
+        <div className="bg-slate-950 border-b border-cyan-500/30 p-3 animate-fade-in text-xs space-y-2 flex-shrink-0 z-20">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-white flex items-center gap-1.5">
+              🇮🇳 Select Natural Indian Female Voice Accent
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowVoiceSettings(false)}
+              className="text-slate-400 hover:text-white text-xs font-bold"
+            >
+              ✕ Close
+            </button>
+          </div>
+
+          <div className="space-y-1.5 max-h-32 overflow-y-auto">
+            {availableVoices.length === 0 ? (
+              <p className="text-slate-400 italic text-[11px]">Loading browser Indian voices...</p>
+            ) : (
+              availableVoices.map((voice, idx) => {
+                const isSelected = selectedVoice?.name === voice.name;
+                return (
+                  <div
+                    key={idx}
+                    className={`p-2 rounded-xl border flex items-center justify-between transition-all ${
+                      isSelected
+                        ? "bg-cyan-500/10 border-cyan-500/50 text-white font-extrabold"
+                        : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-850"
+                    }`}
+                  >
+                    <div className="truncate max-w-[70%]">
+                      <p className="truncate text-xs">{voice.name}</p>
+                      <p className="text-[10px] text-slate-500">{voice.lang} • Indian Female Accent</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => playVoiceSample(voice)}
+                      className="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-[10px] rounded-lg flex items-center gap-1 shadow-sm cursor-pointer"
+                    >
+                      <Play className="h-3 w-3" /> Test Voice Sample
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Message Chat Thread Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-slate-800">
         {messages.map((msg) => {
@@ -210,7 +322,6 @@ export const MiloChatAssistant: React.FC = () => {
               )}
 
               <div className={`max-w-[85%] sm:max-w-[75%] space-y-2`}>
-                {/* Bubble Container */}
                 <div
                   className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-lg relative ${
                     isMilo
@@ -224,103 +335,13 @@ export const MiloChatAssistant: React.FC = () => {
                       type="button"
                       onClick={() => speakText(msg.text)}
                       className="absolute top-2 right-2 p-1 text-slate-400 hover:text-emerald-400 transition-colors cursor-pointer"
-                      title="Replay Voice Speech"
+                      title="Replay Audio Voice"
                     >
                       <Volume2 className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
 
-                {/* Interactive Action Cards */}
-                {isMilo && msg.actionCard && (
-                  <div className="mt-2 animate-scale-in">
-                    {/* 1. Ride Offer Card */}
-                    {msg.actionCard.type === "RIDE_CARD" && (
-                      <div className="bg-slate-950/80 border border-brand-green-500/40 rounded-2xl p-3.5 space-y-2.5 text-xs text-slate-200">
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">{msg.actionCard.data.hostAvatar || "🚗"}</span>
-                            <div>
-                              <p className="font-bold text-white text-xs">{msg.actionCard.data.hostName}</p>
-                              <p className="text-[10px] text-slate-400">{msg.actionCard.data.department || "Operations"}</p>
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-black bg-brand-green-500/10 text-brand-green-400 px-2 py-0.5 rounded-full border border-brand-green-500/20">
-                            {msg.actionCard.data.seatsTotal - (msg.actionCard.data.passengers?.length || 0)} Seats Free
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-                          <div><span className="text-slate-500">From:</span> {msg.actionCard.data.pickup}</div>
-                          <div><span className="text-slate-500">To:</span> {msg.actionCard.data.destination}</div>
-                          <div><span className="text-slate-500">Time:</span> {msg.actionCard.data.departureTime}</div>
-                          <div><span className="text-slate-500">Vehicle:</span> {msg.actionCard.data.vehicleType || "EV"}</div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => msg.actionCard?.data?.id && requestJoinRide(msg.actionCard.data.id, msg.actionCard.data.pickup || "")}
-                          className="w-full py-2 bg-gradient-to-r from-brand-green-600 to-emerald-600 hover:from-brand-green-500 hover:to-emerald-500 text-white font-extrabold text-xs rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                        >
-                          <Car className="h-3.5 w-3.5" /> Request to Join Ride
-                        </button>
-                      </div>
-                    )}
-
-                    {/* 2. Colleague Commute Request Card */}
-                    {msg.actionCard.type === "COMMUTE_REQ_CARD" && (
-                      <div className="bg-slate-950/80 border border-cyan-500/40 rounded-2xl p-3.5 space-y-2.5 text-xs text-slate-200">
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">{msg.actionCard.data.requesterAvatar || "👤"}</span>
-                            <div>
-                              <p className="font-bold text-white text-xs">{msg.actionCard.data.requesterName}</p>
-                              <p className="text-[10px] text-slate-400">{msg.actionCard.data.requesterDept || "Engineering"}</p>
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-black bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded-full border border-cyan-500/20">
-                            Pickup Requested
-                          </span>
-                        </div>
-
-                        <div className="space-y-1 text-[11px] text-slate-300">
-                          <p><span className="text-slate-500">Destination:</span> {msg.actionCard.data.destination}</p>
-                          <p><span className="text-slate-500">Desired Time:</span> {msg.actionCard.data.desiredTime}</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 3. ESG Stats Breakdown Pill Card */}
-                    {msg.actionCard.type === "ESG_STATS" && (
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                        <div className="bg-slate-950/80 border border-emerald-500/30 p-2.5 rounded-2xl">
-                          <p className="text-[10px] text-slate-400 font-bold">CO₂ Offset</p>
-                          <p className="font-black text-emerald-400 text-sm mt-0.5">{msg.actionCard.data.carbonSaved} kg</p>
-                        </div>
-                        <div className="bg-slate-950/80 border border-amber-500/30 p-2.5 rounded-2xl">
-                          <p className="text-[10px] text-slate-400 font-bold">ESG Credits</p>
-                          <p className="font-black text-amber-400 text-sm mt-0.5">{msg.actionCard.data.credits}</p>
-                        </div>
-                        <div className="bg-slate-950/80 border border-cyan-500/30 p-2.5 rounded-2xl">
-                          <p className="text-[10px] text-slate-400 font-bold">Eco Rating</p>
-                          <p className="font-black text-cyan-400 text-sm mt-0.5">{msg.actionCard.data.esgScore}/100</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 4. Safety FAQ Quick Link Card */}
-                    {msg.actionCard.type === "SAFETY_FAQ" && (
-                      <Link
-                        href="/terms"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-700 text-cyan-400 text-xs font-bold hover:border-cyan-500 transition-all"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" /> Read Full 24-Section Legal Safety Terms <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    )}
-                  </div>
-                )}
-
-                {/* Suggested Prompts Pills */}
                 {isMilo && msg.suggestedPrompts && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {msg.suggestedPrompts.map((prompt, idx) => (
@@ -350,7 +371,6 @@ export const MiloChatAssistant: React.FC = () => {
           );
         })}
 
-        {/* Typing Indicator Animation */}
         {isTyping && (
           <div className="flex gap-3 items-center text-slate-400 text-xs animate-pulse">
             <div className="h-8 w-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
@@ -376,7 +396,6 @@ export const MiloChatAssistant: React.FC = () => {
           }}
           className="flex items-center gap-2"
         >
-          {/* Microphone Speech-to-Text Button */}
           <button
             type="button"
             onClick={startListening}
