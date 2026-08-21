@@ -2834,9 +2834,6 @@ export default function HomePage() {
 
                 {/* TAB 1: FIND & OFFER */}
                 <div className={`space-y-6 ${activeMobileTab === "find_offer" ? "block" : "hidden sm:block"}`}>
-                  {/* Prominent MILO Dashboard Companion Banner */}
-                  <MiloDashboardCard onOpenChat={() => setIsMiloModalOpen(true)} />
-
                   {/* Stacking Offer / Join Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Offer a Ride Card */}
@@ -3867,7 +3864,8 @@ export default function HomePage() {
 
                 {/* DEDICATED TAB: MILO */}
                 <div className={`space-y-6 ${activeMobileTab === "ai_matches" ? "block" : "hidden sm:block"}`}>
-                  <MiloChatAssistant />
+                  {/* MILO Smart Ride Companion Card */}
+                  <MiloDashboardCard onOpenChat={() => setIsMiloModalOpen(true)} />
 
                   <SmartRouteMatchesWidget
                     rides={rides}
