@@ -13,6 +13,7 @@ import MandatoryTermsModal from "@/components/MandatoryTermsModal";
 import { EsgCreditModal } from "@/components/EsgCreditModal";
 import { RideCompletionCelebrationModal, CelebrationData } from "@/components/RideCompletionCelebrationModal";
 import SmartRouteMatchesWidget from "@/components/SmartRouteMatchesWidget";
+import MiloChatAssistant from "@/components/MiloChatAssistant";
 import { findSmartMatchesForDriver } from "@/utils/routeMatching";
 import { parseRideDateTimeToMs } from "@/utils/dateUtils";
 import {
@@ -3860,6 +3861,8 @@ export default function HomePage() {
 
                 {/* DEDICATED TAB: MILO */}
                 <div className={`space-y-6 ${activeMobileTab === "ai_matches" ? "block" : "hidden sm:block"}`}>
+                  <MiloChatAssistant />
+
                   <SmartRouteMatchesWidget
                     rides={rides}
                     commuteRequests={commuteRequests}
