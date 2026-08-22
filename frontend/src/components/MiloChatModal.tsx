@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import MandatoryTermsModal from "@/components/MandatoryTermsModal";
+import { resolveLocationWithGoogleMaps } from "@/utils/locationResolver";
 
 interface MiloChatModalProps {
   isOpen: boolean;
@@ -194,7 +195,47 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     if (!textToSend) setInputQuery("");
     setIsTyping(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
+      // Check if custom location resolution & confirmation loop is needed
+      const needsDestination = sessionState.intent === "FIND_RIDE" && !sessionState.destination && !sessionState.pendingLocationConfirmation;
+      const needsOrigin = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE") && sessionState.destination && !sessionState.origin && !sessionState.pendingLocationConfirmation;
+
+      const isYesNoAnswer = query.toLowerCase().includes("yes") || query.toLowerCase().includes("no") || query.toLowerCase().includes("correct") || query.toLowerCase().includes("confirm");
+
+      if ((needsDestination || needsOrigin) && !isYesNoAnswer && !query.startsWith("To ") && !query.startsWith("From ")) {
+        const slotType = needsDestination ? "destination" : "origin";
+        const res = await resolveLocationWithGoogleMaps(query);
+
+        if (res && res.resolvedAddress) {
+          const updatedStateWithLoc: MiloSessionState = {
+            ...sessionState,
+            pendingLocationConfirmation: {
+              rawInput: query,
+              resolvedAddress: res.resolvedAddress,
+              slotType
+            }
+          };
+          setSessionState(updatedStateWithLoc);
+
+          const miloReply: MiloMessageThreadItem = {
+            id: `milo-${Date.now()}`,
+            sender: "milo",
+            text: `🤖 I checked Google Maps for your query. I found:\n\n📍 **${res.resolvedAddress}**\n\nIs this the exact location you are traveling ${slotType === "destination" ? "to" : "from"}?`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            actionCard: {
+              type: "LOCATION_CONFIRMATION",
+              data: res
+            },
+            suggestedPrompts: ["✅ Yes, that's correct", "❌ No, let me clarify"]
+          };
+
+          setMessages(prev => [...prev, miloReply]);
+          setIsTyping(false);
+          speakText(miloReply.text);
+          return;
+        }
+      }
+
       const result = runMiloConversationalEngine(
         query,
         sessionState,
@@ -219,7 +260,7 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       setMessages(prev => [...prev, miloReply]);
       setIsTyping(false);
       speakText(result.text);
-    }, 500);
+    }, 400);
   };
 
   const handleJoinRideAction = async (targetRide: Ride) => {
@@ -585,6 +626,37 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                               </div>
                             </div>
                           ))}
+                        </div>
+                      )}
+
+                      {/* LOCATION CONFIRMATION CARD */}
+                      {msg.actionCard.type === "LOCATION_CONFIRMATION" && (
+                        <div className="bg-slate-950/95 border-2 border-cyan-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
+                          <div className="flex items-center gap-2 text-cyan-400 font-bold border-b border-slate-800 pb-2">
+                            <MapPin className="h-4 w-4" /> Google Maps Location Verification
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[11px] text-slate-400">Location resolved from your query:</p>
+                            <p className="font-extrabold text-white text-xs bg-slate-900 border border-slate-800 p-2.5 rounded-xl">
+                              📍 {msg.actionCard.data.resolvedAddress}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSend("✅ Yes, that's correct")}
+                              className="flex-1 py-2 bg-gradient-to-r from-brand-green-600 to-emerald-600 hover:from-brand-green-500 hover:to-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                            >
+                              ✅ Yes, that's correct
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSend("❌ No, let me clarify")}
+                              className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                            >
+                              ❌ No, re-enter
+                            </button>
+                          </div>
                         </div>
                       )}
 

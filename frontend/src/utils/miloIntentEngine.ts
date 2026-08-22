@@ -1,6 +1,7 @@
 import { Ride, CommuteRequest, Employee, RideProposal } from "@/context/StateContext";
 import { findSmartMatchesForDriver } from "@/utils/routeMatching";
 import { parseRideDateTimeToMs } from "@/utils/dateUtils";
+import { getUserFrequentLocations } from "@/utils/locationResolver";
 
 export type MiloIntent =
   | "FIND_RIDE"
@@ -27,6 +28,11 @@ export interface MiloSessionState {
   selectedRideId: string | null;
   pendingConfirmation: "OFFER" | "JOIN" | "CANCEL" | "EDIT" | null;
   confirmationData: any | null;
+  pendingLocationConfirmation: {
+    rawInput: string;
+    resolvedAddress: string;
+    slotType: "origin" | "destination";
+  } | null;
   history: string[];
 }
 
@@ -40,7 +46,8 @@ export interface MiloActionCardData {
     | "COLLEAGUE_RIDES"
     | "ESG_REPORT"
     | "SAFETY_TERMS_REQUIRED"
-    | "EMERGENCY_ALERT";
+    | "EMERGENCY_ALERT"
+    | "LOCATION_CONFIRMATION";
   data: any;
 }
 
@@ -62,6 +69,7 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   selectedRideId: null,
   pendingConfirmation: null,
   confirmationData: null,
+  pendingLocationConfirmation: null,
   history: []
 };
 
@@ -202,6 +210,30 @@ export const runMiloConversationalEngine = (
     };
   }
 
+  // 0. LOCATION CONFIRMATION LOOP HANDLING
+  if (updatedState.pendingLocationConfirmation) {
+    const pending = updatedState.pendingLocationConfirmation;
+
+    // Check if user confirmed
+    if (q.includes("yes") || q.includes("correct") || q.includes("confirm") || q.includes("yeah") || q.includes("right") || q.includes("that's it") || q.includes("looks good") || q.includes("accept")) {
+      if (pending.slotType === "destination") {
+        updatedState.destination = pending.resolvedAddress;
+      } else {
+        updatedState.origin = pending.resolvedAddress;
+      }
+      updatedState.pendingLocationConfirmation = null;
+
+      // Fall through to process next intent step naturally with confirmed location!
+    } else if (q.includes("no") || q.includes("wrong") || q.includes("change") || q.includes("re-enter") || q.includes("different") || q.includes("cancel")) {
+      updatedState.pendingLocationConfirmation = null;
+      return {
+        text: `🤖 Got it! Please type or speak the exact place name again and I will verify it on Google Maps for you.`,
+        updatedState,
+        suggestedPrompts: ["To GIFT City", "To Office", "To Bopal"]
+      };
+    }
+  }
+
   // 1. GREETINGS & PLEASANTRIES
   if (updatedState.intent === "GREETING") {
     if (q.includes("thanks") || q.includes("thank you")) {
@@ -305,18 +337,24 @@ export const runMiloConversationalEngine = (
   // 6. FIND_RIDE INTENT
   if (updatedState.intent === "FIND_RIDE") {
     if (!updatedState.destination) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `To ${loc}`);
+
       return {
-        text: "🤖 Sure! Where are you traveling to? *(e.g. GIFT City, Manyata Tech Park, Whitefield)*",
+        text: `🤖 Sure **${currentUser.name}**! Where are you traveling to?\n\nSelect from your frequent destinations or type any location below:`,
         updatedState,
-        suggestedPrompts: ["To GIFT City", "To Office", "To Manyata Tech Park"]
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["To GIFT City", "To Office", "To South Bopal"]
       };
     }
 
     if (!updatedState.origin) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
+
       return {
-        text: `🤖 Got it, going to **${updatedState.destination}**. What area will you be starting from? *(e.g. Bopal, Indiranagar, Koramangala)*`,
+        text: `🤖 Got it, going to **${updatedState.destination}**. What area will you be starting from?\n\nSelect your starting location or type below:`,
         updatedState,
-        suggestedPrompts: ["From Bopal", "From Indiranagar", "From South Bopal"]
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
       };
     }
 
@@ -364,18 +402,24 @@ export const runMiloConversationalEngine = (
   // 7. OFFER_RIDE INTENT
   if (updatedState.intent === "OFFER_RIDE") {
     if (!updatedState.destination) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `Driving to ${loc}`);
+
       return {
-        text: "🤖 Great! Where will you be driving to? *(e.g. GIFT City, EcoWorld, Whitefield)*",
+        text: `🤖 Great **${currentUser.name}**! Where will you be driving to?\n\nSelect from your frequent destinations or type below:`,
         updatedState,
-        suggestedPrompts: ["Driving to GIFT City", "Driving to Office"]
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["Driving to GIFT City", "Driving to Office"]
       };
     }
 
     if (!updatedState.origin) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
+
       return {
         text: `🤖 Driving to **${updatedState.destination}**. Where are you starting from?`,
         updatedState,
-        suggestedPrompts: ["From Bopal", "From Indiranagar"]
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar"]
       };
     }
 
