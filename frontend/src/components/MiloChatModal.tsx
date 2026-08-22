@@ -6,7 +6,8 @@ import {
   runMiloConversationalEngine,
   INITIAL_MILO_SESSION,
   MiloSessionState,
-  MiloActionCardData
+  MiloActionCardData,
+  isConversationalOrCommandPhrase
 } from "@/utils/miloIntentEngine";
 import {
   Cpu, Send, Sparkles, ShieldCheck, Leaf, Car, Users, ArrowRight, CheckCircle2, User, Clock, MapPin, Mic, MicOff, Volume2, VolumeX, X, Minus, RotateCcw, AlertTriangle, HelpCircle, Check, Settings, Bell, Calendar, Plus, RefreshCw
@@ -204,8 +205,9 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       const qLower = query.toLowerCase().trim();
       const isYesNoAnswer = qLower.includes("yes") || qLower.includes("no") || qLower.includes("correct") || qLower.includes("confirm");
       const isTriggerCommand = qLower.includes("find a ride") || qLower.includes("offer a ride") || qLower.includes("request a ride") || qLower.includes("find ride") || qLower.includes("search ride");
+      const isConversational = isConversationalOrCommandPhrase(query);
 
-      if ((needsDestination || needsOrigin) && !isYesNoAnswer && !isTriggerCommand) {
+      if ((needsDestination || needsOrigin) && !isYesNoAnswer && !isTriggerCommand && !isConversational) {
         const rawPlace = query.replace(/^to\s+/i, "").replace(/^from\s+/i, "").replace(/^driving to\s+/i, "").trim();
         const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests).map(l => l.toLowerCase());
         const isFrequent = frequentLocations.some(fl => rawPlace.toLowerCase().includes(fl) || fl.includes(rawPlace.toLowerCase()));

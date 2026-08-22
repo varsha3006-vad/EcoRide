@@ -85,6 +85,57 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   history: []
 };
 
+// Conversational Phrase & Command Guard
+export const isConversationalOrCommandPhrase = (query: string): boolean => {
+  const q = query.toLowerCase().trim();
+
+  // Greetings & Pleasantries
+  if (
+    q === "hi" || q === "hi milo" || q === "hello" || q === "hello milo" || q === "hey" || q === "hey milo" ||
+    q.startsWith("hi ") || q.startsWith("hello ") || q.startsWith("hey ") || q.includes("good morning") ||
+    q.includes("good evening") || q.includes("good afternoon") || q === "yo" || q === "yo milo"
+  ) {
+    return true;
+  }
+
+  // Small Talk & Inquiries
+  if (
+    q.includes("how are you") || q.includes("who are you") || q.includes("what can you do") ||
+    q.includes("thanks") || q.includes("thank you") || q === "cool" || q === "awesome" ||
+    q === "ok" || q === "okay" || q === "fine" || q === "nice" || q.includes("help")
+  ) {
+    return true;
+  }
+
+  // Flow Control & Reset Commands
+  if (
+    q === "cancel" || q === "reset" || q === "start over" || q === "stop" || q === "nevermind" ||
+    q === "back" || q === "main menu" || q === "menu" || q.includes("cancel request") || q.includes("cancel ride")
+  ) {
+    return true;
+  }
+
+  // System Queries
+  if (
+    q.includes("my rides") || q.includes("my schedule") || q.includes("esg") || q.includes("carbon") ||
+    q.includes("trees") || q.includes("credits") || q.includes("safety") || q.includes("terms") ||
+    q.includes("sos") || q.includes("emergency") || q.includes("my profile") || q.includes("history")
+  ) {
+    return true;
+  }
+
+  // Intent Trigger Buttons
+  if (
+    q.includes("find a ride") || q.includes("offer a ride") || q.includes("request a ride") ||
+    q.includes("find ride") || q.includes("offer ride") || q.includes("search ride") ||
+    q.includes("edit time") || q.includes("edit vehicle") || q.includes("edit pickup")
+  ) {
+    return true;
+  }
+
+  return false;
+};
+
 // Helper: Formats raw user time input into clean 12-hour format e.g. "07:45 AM", "05:30 PM"
 export const formatRawTimeTo12Hour = (raw: string): string => {
   let clean = raw.trim().toUpperCase();
@@ -148,6 +199,36 @@ export const extractMiloSlots = (
 ): MiloSessionState => {
   const q = query.toLowerCase().trim();
   const newState = { ...currentState, history: [...(currentState.history || []), query] };
+
+  // Handle Greetings & Conversational Context Switching
+  if (
+    q === "hi" || q === "hi milo" || q === "hello" || q === "hello milo" || q === "hey" || q === "hey milo" ||
+    q.startsWith("hi ") || q.startsWith("hello ") || q.startsWith("hey ") || q.includes("good morning") ||
+    q.includes("good evening") || q.includes("who are you") || q.includes("how are you") || q.includes("thanks")
+  ) {
+    newState.intent = "GREETING";
+    newState.flowStep = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
+    return newState;
+  }
+
+  // Handle Cancel & Flow Reset
+  if (q === "cancel" || q === "reset" || q === "start over" || q === "stop" || q === "nevermind") {
+    newState.intent = null;
+    newState.destination = null;
+    newState.origin = null;
+    newState.time = null;
+    newState.date = null;
+    newState.seats = null;
+    newState.selectedVehicle = null;
+    newState.flowStep = null;
+    newState.pendingConfirmation = null;
+    newState.confirmationData = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
+    return newState;
+  }
 
   // Handle Edit Time request
   if (q.includes("edit time") || q.includes("change time") || q.includes("modify time") || q.includes("different time")) {
