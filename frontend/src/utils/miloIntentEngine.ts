@@ -923,38 +923,45 @@ export const runMiloConversationalEngine = (
 
   // 8. MY_RIDES INTENT
   if (updatedState.intent === "MY_RIDES") {
-    const nowMs = Date.now() - 2 * 3600 * 1000;
+    const userMatch = (r: Ride) => {
+      const isHost = r.hostId === currentUser.id || (r.hostName && r.hostName.toLowerCase() === currentUser.name.toLowerCase());
+      const isPassenger = (r.passengers || []).includes(currentUser.id) ||
+                          ((r as any).passengerNames || []).some((n: string) => n.toLowerCase() === currentUser.name.toLowerCase());
+      return isHost || isPassenger;
+    };
 
     const myRidesList = rides.filter(r => {
-      const isUserInvolved = r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id);
-      const isActiveStatus = r.status === "Published" || r.status === "Created" || r.status === "Started";
-      const rideMs = parseRideDateTimeToMs(r.rideDate, r.departureTime);
-      return isUserInvolved && isActiveStatus && (rideMs === 0 || rideMs >= nowMs);
+      const isUserInvolved = userMatch(r);
+      const isActiveStatus = r.status !== "Completed" && r.status !== "Cancelled";
+      return isUserInvolved && isActiveStatus;
     }).sort((a, b) => {
-      return parseRideDateTimeToMs(a.rideDate, a.departureTime) - parseRideDateTimeToMs(b.rideDate, b.departureTime);
+      const msA = parseRideDateTimeToMs(a.rideDate, a.departureTime);
+      const msB = parseRideDateTimeToMs(b.rideDate, b.departureTime);
+      return (msA || 0) - (msB || 0);
     });
 
     const myRequestsList = commuteRequests.filter(cr => {
-      const isRequester = cr.requesterId === currentUser.id;
-      const isPending = cr.status === "Pending";
-      const reqMs = parseRideDateTimeToMs(cr.rideDate, cr.desiredTime);
-      return isRequester && isPending && (reqMs === 0 || reqMs >= nowMs);
+      const isRequester = cr.requesterId === currentUser.id || (cr.requesterName && cr.requesterName.toLowerCase() === currentUser.name.toLowerCase());
+      const isActiveStatus = cr.status !== "Completed" && cr.status !== "Fulfilled" && cr.status !== "Cancelled";
+      return isRequester && isActiveStatus;
     }).sort((a, b) => {
-      return parseRideDateTimeToMs(a.rideDate, a.desiredTime) - parseRideDateTimeToMs(b.rideDate, b.desiredTime);
+      const msA = parseRideDateTimeToMs(a.rideDate, a.desiredTime);
+      const msB = parseRideDateTimeToMs(b.rideDate, b.desiredTime);
+      return (msA || 0) - (msB || 0);
     });
 
     const totalUpcoming = myRidesList.length + myRequestsList.length;
 
     if (totalUpcoming === 0) {
       return {
-        text: "🤖 You currently have no active upcoming rides scheduled.\n\nWould you like to **Find a Ride** or **Offer a Ride**?",
+        text: `🤖 You currently have no active upcoming rides scheduled, **${currentUser.name}**.\n\nWould you like to **Find a Ride** or **Offer a Ride**?`,
         updatedState,
         suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "🛡️ Safety Policy"]
       };
     }
 
     return {
-      text: `🤖 Here is your upcoming active ride schedule (${totalUpcoming}):`,
+      text: `🤖 Here is your active ride schedule (**${totalUpcoming} upcoming**):`,
       updatedState,
       actionCard: {
         type: "MY_RIDES_LIST",
@@ -966,9 +973,12 @@ export const runMiloConversationalEngine = (
 
   // 9. CANCEL_RIDE INTENT
   if (updatedState.intent === "CANCEL_RIDE") {
-    const activeRide = rides.find(
-      r => (r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
-    );
+    const activeRide = rides.find(r => {
+      const isHost = r.hostId === currentUser.id || (r.hostName && r.hostName.toLowerCase() === currentUser.name.toLowerCase());
+      const isPassenger = (r.passengers || []).includes(currentUser.id) ||
+                          ((r as any).passengerNames || []).some((n: string) => n.toLowerCase() === currentUser.name.toLowerCase());
+      return (isHost || isPassenger) && r.status !== "Cancelled" && r.status !== "Completed";
+    });
 
     if (!activeRide) {
       return {
