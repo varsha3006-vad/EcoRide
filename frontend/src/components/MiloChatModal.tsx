@@ -204,7 +204,7 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       const activeIntent = sessionState.intent || inferredSlots.intent || (sessionState.destination ? "FIND_RIDE" : null);
 
       const qLower = query.toLowerCase().trim();
-      const isYesNoAnswer = qLower.includes("yes") || qLower.includes("no") || qLower.includes("correct") || qLower.includes("confirm");
+      const isYesNoAnswer = /\b(yes|yeah|yep|correct|confirm|right|no|nope|wrong|cancel)\b/i.test(qLower);
       const isTriggerCommand = qLower.includes("find a ride") || qLower.includes("offer a ride") || qLower.includes("request a ride") || qLower.includes("find ride") || qLower.includes("search ride");
       const isConversational = isConversationalOrCommandPhrase(query);
 

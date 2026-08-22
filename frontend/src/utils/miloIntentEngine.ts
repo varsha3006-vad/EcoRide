@@ -354,7 +354,7 @@ export const extractMiloSlots = (
 
   // 3.5 Fallback Standalone Location Entity Assignment
   if (!newState.destination && !isConversationalOrCommandPhrase(query) && q.length > 1) {
-    const isYesNo = q.includes("yes") || q.includes("no") || q.includes("correct") || q.includes("confirm");
+    const isYesNo = /\b(yes|yeah|yep|correct|confirm|right|no|nope|wrong|cancel)\b/i.test(q);
     if (!isYesNo) {
       const cleanedPlace = query
         .replace(/^to\s+/i, "")
@@ -427,7 +427,7 @@ export const runMiloConversationalEngine = (
   if (updatedState.pendingLocationConfirmation) {
     const pending = updatedState.pendingLocationConfirmation;
 
-    if (q.includes("yes") || q.includes("correct") || q.includes("confirm") || q.includes("yeah") || q.includes("right") || q.includes("that's it") || q.includes("looks good") || q.includes("accept")) {
+    if (/\b(yes|yeah|yep|correct|confirm|right|that's it|looks good|accept)\b/i.test(q)) {
       if (pending.slotType === "destination") {
         updatedState.destination = pending.resolvedAddress;
       } else {
@@ -437,7 +437,7 @@ export const runMiloConversationalEngine = (
         updatedState.intent = "FIND_RIDE";
       }
       updatedState.pendingLocationConfirmation = null;
-    } else if (q.includes("no") || q.includes("wrong") || q.includes("change") || q.includes("re-enter") || q.includes("different") || q.includes("cancel")) {
+    } else if (/\b(no|nope|wrong|change|re-enter|different|cancel)\b/i.test(q)) {
       updatedState.pendingLocationConfirmation = null;
       return {
         text: `🤖 Got it! Please type or speak the exact place name again and I will verify it on Google Maps for you.`,
@@ -450,7 +450,7 @@ export const runMiloConversationalEngine = (
   // 0.5 TIME RE-CONFIRMATION LOOP HANDLING
   if (updatedState.pendingTimeConfirmation) {
     const pendingT = updatedState.pendingTimeConfirmation;
-    if (q.includes("yes") || q.includes("confirm") || q.includes("correct") || q.includes("yeah") || q.includes("right") || q.includes("that's it")) {
+    if (/\b(yes|yeah|yep|correct|confirm|right|that's it|accept)\b/i.test(q)) {
       updatedState.time = pendingT.formattedTime;
       updatedState.pendingTimeConfirmation = null;
       if (updatedState.confirmationData) {
@@ -460,7 +460,7 @@ export const runMiloConversationalEngine = (
           updatedState.confirmationData.departureTime = pendingT.formattedTime;
         }
       }
-    } else if (q.includes("no") || q.includes("change") || q.includes("re-enter") || q.includes("different")) {
+    } else if (/\b(no|nope|wrong|change|re-enter|different|cancel)\b/i.test(q)) {
       updatedState.pendingTimeConfirmation = null;
       updatedState.time = null;
       return {
