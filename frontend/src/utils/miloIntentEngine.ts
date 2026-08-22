@@ -24,6 +24,7 @@ export interface MiloSessionState {
   date: string | null; // e.g. "2026-08-22" or "today"
   time: string | null; // e.g. "08:30 AM"
   seats: number | null;
+  selectedVehicle: { type: string; model: string; plateNumber: string } | null;
   targetColleagueName: string | null;
   selectedRideId: string | null;
   pendingConfirmation: "OFFER" | "JOIN" | "CANCEL" | "EDIT" | "COMMUTE_REQUEST" | null;
@@ -67,6 +68,7 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   date: null,
   time: null,
   seats: null,
+  selectedVehicle: null,
   targetColleagueName: null,
   selectedRideId: null,
   pendingConfirmation: null,
@@ -108,10 +110,22 @@ export const calculateRideMatchScore = (
 export const extractMiloSlots = (
   query: string,
   currentState: MiloSessionState,
-  employees: Employee[]
+  currentUser: Employee
 ): MiloSessionState => {
   const q = query.toLowerCase();
   const newState = { ...currentState, history: [...(currentState.history || []), query] };
+
+  // Handle Edit Time request
+  if (q.includes("edit time") || q.includes("change time") || q.includes("modify time")) {
+    newState.time = null;
+    return newState;
+  }
+
+  // Handle Edit Vehicle request
+  if (q.includes("edit vehicle") || q.includes("change vehicle") || q.includes("change car")) {
+    newState.selectedVehicle = null;
+    return newState;
+  }
 
   // 1. Detect Intent
   if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
@@ -136,21 +150,30 @@ export const extractMiloSlots = (
     newState.intent = "GREETING";
   }
 
-  // 2. Colleague Name Matching
-  for (const emp of employees) {
-    const firstName = emp.name.split(" ")[0].toLowerCase();
-    if (q.includes(firstName) || q.includes(emp.name.toLowerCase())) {
-      newState.targetColleagueName = emp.name;
-      if (newState.intent !== "ESG_IMPACT" && newState.intent !== "EMERGENCY") {
-        newState.intent = "COLLEAGUE_SEARCH";
+  // 2. Vehicle Selection Extraction
+  const userVehicles = (currentUser?.vehicles && currentUser.vehicles.length > 0)
+    ? currentUser.vehicles
+    : [
+        { type: "Electric", model: "Tesla Model 3", plateNumber: "EV-770" },
+        { type: "Electric", model: "Hyundai Ioniq 5", plateNumber: "EV-502" }
+      ];
+
+  if (q.startsWith("🚘") || q.includes("driving ") || q.includes("tesla") || q.includes("ioniq") || q.includes("nexon") || q.includes("prius")) {
+    for (const v of userVehicles) {
+      if (q.includes(v.model.toLowerCase()) || q.includes((v.plateNumber || "").toLowerCase())) {
+        newState.selectedVehicle = v;
+        break;
       }
-      break;
+    }
+    if (!newState.selectedVehicle && userVehicles.length > 0) {
+      // Fallback to first vehicle if button clicked
+      newState.selectedVehicle = userVehicles[0];
     }
   }
 
-  // 3. Extract Destination / Origin from "to <Place>" or "from <Place>" or clicking prompt pills
-  if (q.startsWith("to ") || q.includes("destination ")) {
-    newState.destination = query.replace(/^to\s+/i, "").replace(/^destination\s+/i, "").trim();
+  // 3. Extract Destination / Origin from "to <Place>" or "from <Place>" or prompt pills
+  if (q.startsWith("to ") || q.startsWith("driving to ") || q.includes("destination ")) {
+    newState.destination = query.replace(/^to\s+/i, "").replace(/^driving to\s+/i, "").replace(/^destination\s+/i, "").trim();
   } else if (q.startsWith("from ") || q.includes("pickup ")) {
     newState.origin = query.replace(/^from\s+/i, "").replace(/^pickup\s+/i, "").trim();
   } else {
@@ -190,9 +213,9 @@ export const extractMiloSlots = (
   }
 
   // 6. Extract Seats
-  if (q.includes("2 seats") || q.includes("two seats")) newState.seats = 2;
-  else if (q.includes("3 seats") || q.includes("three seats")) newState.seats = 3;
-  else if (q.includes("1 seat") || q.includes("one seat")) newState.seats = 1;
+  if (q.includes("2 seats") || q.includes("two seats") || q === "2") newState.seats = 2;
+  else if (q.includes("3 seats") || q.includes("three seats") || q === "3") newState.seats = 3;
+  else if (q.includes("1 seat") || q.includes("one seat") || q === "1") newState.seats = 1;
 
   return newState;
 };
@@ -207,7 +230,7 @@ export const runMiloConversationalEngine = (
   employees: Employee[],
   hasAcceptedTerms: boolean
 ): MiloEngineResult => {
-  const updatedState = extractMiloSlots(userText, sessionState, employees);
+  const updatedState = extractMiloSlots(userText, sessionState, currentUser);
   const q = userText.toLowerCase().trim();
 
   // Commercial Term Safety Boundary
@@ -231,7 +254,6 @@ export const runMiloConversationalEngine = (
         updatedState.origin = pending.resolvedAddress;
       }
       updatedState.pendingLocationConfirmation = null;
-      // Continue naturally to next step
     } else if (q.includes("no") || q.includes("wrong") || q.includes("change") || q.includes("re-enter") || q.includes("different") || q.includes("cancel")) {
       updatedState.pendingLocationConfirmation = null;
       return {
@@ -344,7 +366,7 @@ export const runMiloConversationalEngine = (
 
   // 6. FIND_RIDE INTENT - INTUITIVE STEP-BY-STEP FLOW
   if (updatedState.intent === "FIND_RIDE") {
-    // Step 0: No destination set yet -> Ask destination with dynamic frequent locations
+    // Step 0: Destination not set
     if (!updatedState.destination) {
       const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
       const dynamicPrompts = frequentLocations.map(loc => `To ${loc}`);
@@ -356,7 +378,7 @@ export const runMiloConversationalEngine = (
       };
     }
 
-    // Step 1: Destination is set, but flowStep is null -> Ask if user wants to find a ride for today
+    // Step 1: Ask if user wants to find a ride for today
     if (updatedState.destination && !updatedState.flowStep && !updatedState.time && !updatedState.date) {
       updatedState.flowStep = "ASK_SEARCH_TODAY";
       return {
@@ -366,14 +388,13 @@ export const runMiloConversationalEngine = (
       };
     }
 
-    // Step 2: User responds to "ASK_SEARCH_TODAY" or requests search
+    // Step 2: Ride search execution
     if (updatedState.flowStep === "ASK_SEARCH_TODAY" || (q.includes("find a ride for today") || q.includes("yes, find") || q.includes("search today"))) {
       if (q.includes("yes") || q.includes("find a ride for today") || q.includes("search today") || q === "yes") {
         updatedState.date = "Today";
         updatedState.time = updatedState.time || "08:30 AM";
       }
 
-      // Perform ride search
       const destLower = (updatedState.destination || "").toLowerCase();
       const availableRides = rides.filter(
         r => r.hostId !== currentUser.id && r.status === "Published" && r.seatsAvailable > 0 &&
@@ -412,7 +433,6 @@ export const runMiloConversationalEngine = (
     if (updatedState.flowStep === "NO_RIDES_FALLBACK") {
       if (q.includes("yes") || q.includes("post pickup request") || q.includes("pickup request")) {
         updatedState.flowStep = "BUILDING_REQUEST";
-        // Check if origin/pickup is missing
         if (!updatedState.origin) {
           const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
           const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
@@ -474,13 +494,14 @@ export const runMiloConversationalEngine = (
           type: "REQUEST_CONFIRMATION",
           data: requestDraft
         },
-        suggestedPrompts: ["Post Pickup Request", "Cancel"]
+        suggestedPrompts: ["Post Pickup Request", "✏️ Edit Time", "Cancel"]
       };
     }
   }
 
-  // 7. OFFER_RIDE INTENT
+  // 7. OFFER_RIDE INTENT - STEP-BY-STEP OFFER BUILDER WITH VEHICLE SELECTION
   if (updatedState.intent === "OFFER_RIDE") {
+    // Step 1: Destination
     if (!updatedState.destination) {
       const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
       const dynamicPrompts = frequentLocations.map(loc => `Driving to ${loc}`);
@@ -492,6 +513,7 @@ export const runMiloConversationalEngine = (
       };
     }
 
+    // Step 2: Starting / Pickup location
     if (!updatedState.origin) {
       const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
       const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
@@ -503,6 +525,7 @@ export const runMiloConversationalEngine = (
       };
     }
 
+    // Step 3: Departure Time & Date
     if (!updatedState.time) {
       return {
         text: `🤖 Got it: **${updatedState.origin} → ${updatedState.destination}**. What time are you leaving?`,
@@ -511,25 +534,54 @@ export const runMiloConversationalEngine = (
       };
     }
 
+    // Step 4: Vehicle Selection from User Profile
+    const userVehicles = (currentUser?.vehicles && currentUser.vehicles.length > 0)
+      ? currentUser.vehicles
+      : [
+          { type: "Electric", model: "Tesla Model 3", plateNumber: "EV-770" },
+          { type: "Electric", model: "Hyundai Ioniq 5", plateNumber: "EV-502" }
+        ];
+
+    if (!updatedState.selectedVehicle) {
+      const vehiclePrompts = userVehicles.map(v => `🚘 ${v.model} (${v.plateNumber || "EV-770"})`);
+
+      return {
+        text: `🤖 Which vehicle will you be driving today, **${currentUser.name}**?`,
+        updatedState,
+        suggestedPrompts: vehiclePrompts
+      };
+    }
+
+    // Step 5: Available Seats
+    if (!updatedState.seats) {
+      return {
+        text: `🤖 How many passenger seats are available in your **${updatedState.selectedVehicle.model}**?`,
+        updatedState,
+        suggestedPrompts: ["1 seat", "2 seats", "3 seats"]
+      };
+    }
+
+    // Step 6: Summary Verification Card
     const draftRide = {
       origin: updatedState.origin,
       destination: updatedState.destination,
       departureTime: updatedState.time,
       seats: updatedState.seats || 2,
-      date: updatedState.date || new Date().toISOString().split("T")[0]
+      date: updatedState.date || "Today",
+      vehicle: updatedState.selectedVehicle
     };
 
     updatedState.pendingConfirmation = "OFFER";
     updatedState.confirmationData = draftRide;
 
     return {
-      text: `Great! I have configured your ride offer:\n\n🚗 **${draftRide.origin} → ${draftRide.destination}**\n📅 **${draftRide.date}** at **${draftRide.departureTime}**\n💺 **${draftRide.seats} seats available**\n\nWould you like me to publish this ride now?`,
+      text: `🤖 Here is your ride offer summary for verification:\n\n🚘 **Vehicle:** ${draftRide.vehicle.model} (${draftRide.vehicle.type} • ${draftRide.vehicle.plateNumber || "EV-770"})\n📍 **Route:** ${draftRide.origin} → ${draftRide.destination}\n⏰ **Departure Time:** ${draftRide.departureTime} (${draftRide.date})\n💺 **Seats Available:** ${draftRide.seats} seats\n\nWould you like me to publish this ride now?`,
       updatedState,
       actionCard: {
         type: "OFFER_CONFIRMATION",
         data: draftRide
       },
-      suggestedPrompts: ["Publish Ride", "Cancel"]
+      suggestedPrompts: ["Publish Ride Offer", "✏️ Edit Time", "✏️ Edit Vehicle", "Cancel"]
     };
   }
 

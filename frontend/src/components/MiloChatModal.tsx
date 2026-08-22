@@ -279,17 +279,18 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       return;
     }
     const seats = draft.seats || 2;
-    const firstVehicle = currentUser.vehicles?.[0];
+    const vehicle = draft.vehicle || currentUser.vehicles?.[0] || { type: "Electric", model: "Tesla Model S", plateNumber: "EV-770" };
+
     await createRide({
       pickup: draft.origin,
       destination: draft.destination,
-      rideDate: draft.date,
+      rideDate: draft.date || "Today",
       departureTime: draft.departureTime,
       seatsTotal: seats,
       seatsAvailable: seats,
-      vehicleType: "Electric",
-      vehicleModel: firstVehicle?.model || "Tesla Model S",
-      vehiclePlate: firstVehicle?.plateNumber || "EV-770",
+      vehicleType: vehicle.type || "Electric",
+      vehicleModel: vehicle.model || "Tesla Model S",
+      vehiclePlate: vehicle.plateNumber || "EV-770",
       recurring: false,
       city: "Bangalore",
       detourRadius: 3,
@@ -297,7 +298,18 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       esgCredits: 0,
       luggageAllowed: true
     });
-    onClose();
+
+    const miloSuccess: MiloMessageThreadItem = {
+      id: `milo-${Date.now()}`,
+      sender: "milo",
+      text: `🎉 **Ride Offer Published Successfully!**\n\nYour ride from **${draft.origin} → ${draft.destination}** in your **${vehicle.model}** at **${draft.departureTime}** is live now!`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      suggestedPrompts: ["📅 View My Rides", "🚗 Find a Ride", "🌿 Show my ESG score"]
+    };
+
+    setMessages(prev => [...prev, miloSuccess]);
+    setSessionState(INITIAL_MILO_SESSION);
+    speakText(miloSuccess.text);
   };
 
   const handlePostCommuteRequestAction = async (draft: any) => {
@@ -702,18 +714,25 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                             <p><span className="text-slate-500 font-bold">Departure Time:</span> <span className="font-bold text-cyan-400">{msg.actionCard.data.desiredTime} ({msg.actionCard.data.rideDate || "Today"})</span></p>
                             <p><span className="text-slate-500 font-bold">Seats Needed:</span> <span className="font-semibold text-white">{msg.actionCard.data.seatsNeeded} seat</span></p>
                           </div>
-                          <div className="flex items-center gap-2 pt-1">
+                          <div className="flex items-center gap-2 pt-1 flex-wrap">
                             <button
                               type="button"
                               onClick={() => handlePostCommuteRequestAction(msg.actionCard?.data)}
-                              className="flex-1 py-2.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                              className="flex-1 py-2 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95 flex items-center justify-center gap-1"
                             >
                               Post Pickup Request
                             </button>
                             <button
                               type="button"
+                              onClick={() => handleSend("Edit Time")}
+                              className="px-3 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-xs font-bold rounded-xl border border-cyan-500/40 cursor-pointer flex items-center gap-1"
+                            >
+                              ✏️ Edit Time
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleSend("Cancel")}
-                              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                              className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -721,30 +740,46 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
+                      {/* OFFER CONFIRMATION CARD */}
                       {msg.actionCard.type === "OFFER_CONFIRMATION" && (
-                        <div className="bg-slate-950/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl">
-                          <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs border-b border-slate-800 pb-2">
-                            <Car className="h-4 w-4" /> Confirm Your Ride Offer
+                        <div className="bg-slate-950/95 border-2 border-cyan-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
+                          <div className="flex items-center gap-2 text-cyan-400 font-bold border-b border-slate-800 pb-2">
+                            <Car className="h-4 w-4" /> Confirm Ride Offer Details
                           </div>
-                          <div className="space-y-1 text-xs text-slate-300">
-                            <p><span className="text-slate-500">Route:</span> {msg.actionCard.data.origin} → {msg.actionCard.data.destination}</p>
-                            <p><span className="text-slate-500">Time:</span> {msg.actionCard.data.date} at {msg.actionCard.data.departureTime}</p>
-                            <p><span className="text-slate-500">Seats:</span> {msg.actionCard.data.seats} available</p>
+                          <div className="space-y-1.5 text-xs text-slate-300">
+                            <p><span className="text-slate-500 font-bold">Vehicle:</span> <span className="font-extrabold text-cyan-300">🚘 {msg.actionCard.data.vehicle?.model || "Electric Vehicle"} ({msg.actionCard.data.vehicle?.plateNumber || "EV-770"})</span></p>
+                            <p><span className="text-slate-500 font-bold">Route:</span> <span className="font-semibold text-white">{msg.actionCard.data.origin} → {msg.actionCard.data.destination}</span></p>
+                            <p><span className="text-slate-500 font-bold">Departure Time:</span> <span className="font-bold text-cyan-400">{msg.actionCard.data.departureTime} ({msg.actionCard.data.date || "Today"})</span></p>
+                            <p><span className="text-slate-500 font-bold">Seats Offered:</span> <span className="font-semibold text-white">{msg.actionCard.data.seats} available</span></p>
                           </div>
-                          <div className="flex items-center gap-2 pt-1">
+                          <div className="flex items-center gap-2 pt-1 flex-wrap">
                             <button
                               type="button"
                               onClick={() => handlePublishRideAction(msg.actionCard?.data)}
-                              className="flex-1 py-2 bg-gradient-to-r from-cyan-600 to-emerald-600 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer"
+                              className="flex-1 py-2 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95 flex items-center justify-center gap-1"
                             >
-                              Publish Ride
+                              Publish Ride Offer
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleSend("Offer a Ride")}
-                              className="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                              onClick={() => handleSend("Edit Time")}
+                              className="px-3 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-xs font-bold rounded-xl border border-cyan-500/40 cursor-pointer flex items-center gap-1"
                             >
-                              Edit
+                              ✏️ Edit Time
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSend("Edit Vehicle")}
+                              className="px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl border border-amber-500/40 cursor-pointer flex items-center gap-1"
+                            >
+                              ✏️ Vehicle
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSend("Cancel")}
+                              className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                            >
+                              Cancel
                             </button>
                           </div>
                         </div>
