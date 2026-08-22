@@ -35,6 +35,10 @@ export interface MiloSessionState {
     resolvedAddress: string;
     slotType: "origin" | "destination";
   } | null;
+  pendingTimeConfirmation: {
+    rawTime: string;
+    formattedTime: string;
+  } | null;
   history: string[];
 }
 
@@ -50,7 +54,8 @@ export interface MiloActionCardData {
     | "SAFETY_TERMS_REQUIRED"
     | "EMERGENCY_ALERT"
     | "LOCATION_CONFIRMATION"
-    | "REQUEST_CONFIRMATION";
+    | "REQUEST_CONFIRMATION"
+    | "TIME_EDIT_PICKER";
   data: any;
 }
 
@@ -75,7 +80,40 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   confirmationData: null,
   flowStep: null,
   pendingLocationConfirmation: null,
+  pendingTimeConfirmation: null,
   history: []
+};
+
+// Helper: Formats raw user time input into clean 12-hour format e.g. "07:45 AM", "05:30 PM"
+export const formatRawTimeTo12Hour = (raw: string): string => {
+  let clean = raw.trim().toUpperCase();
+
+  // Handle 24h format e.g. "17:30", "07:45", "18:00"
+  const match24 = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (match24) {
+    let h = parseInt(match24[1], 10);
+    const m = match24[2];
+    const ampm = h >= 12 ? "PM" : "AM";
+    if (h > 12) h -= 12;
+    if (h === 0) h = 12;
+    return `${h.toString().padStart(2, "0")}:${m} ${ampm}`;
+  }
+
+  // Handle flexible format e.g. "7 45", "7:45", "745", "5:30 pm"
+  const matchFlexible = clean.match(/^(\d{1,2})[\s:]?(\d{2})?\s*(AM|PM)?$/i);
+  if (matchFlexible) {
+    let h = parseInt(matchFlexible[1], 10);
+    const m = matchFlexible[2] || "00";
+    let ampm = (matchFlexible[3] || "").toUpperCase();
+    if (!ampm) {
+      ampm = (h >= 7 && h < 12) ? "AM" : (h === 12 || h < 7) ? "PM" : "AM";
+    }
+    if (h > 12) h -= 12;
+    if (h === 0) h = 12;
+    return `${h.toString().padStart(2, "0")}:${m} ${ampm}`;
+  }
+
+  return clean;
 };
 
 // Helper: Calculate deterministic route & schedule Match Score % (0-100%)
@@ -85,22 +123,19 @@ export const calculateRideMatchScore = (
   destination?: string | null,
   preferredTime?: string | null
 ): number => {
-  let score = 70; // Base score for published corporate ride
+  let score = 70;
 
   const ridePickup = (ride.pickup || "").toLowerCase();
   const rideDest = (ride.destination || "").toLowerCase();
   const reqPickup = (origin || "").toLowerCase();
   const reqDest = (destination || "").toLowerCase();
 
-  // Destination match
   if (reqDest && (rideDest.includes(reqDest) || reqDest.includes(rideDest))) {
     score += 15;
   }
-  // Pickup proximity
   if (reqPickup && (ridePickup.includes(reqPickup) || reqPickup.includes(ridePickup))) {
     score += 10;
   }
-  // Vehicle bonus (EV/Hybrid)
   if (ride.vehicleType === "Electric") score += 5;
 
   return Math.min(98, score);
@@ -116,7 +151,7 @@ export const extractMiloSlots = (
   const newState = { ...currentState, history: [...(currentState.history || []), query] };
 
   // Handle Edit Time request
-  if (q.includes("edit time") || q.includes("change time") || q.includes("modify time")) {
+  if (q.includes("edit time") || q.includes("change time") || q.includes("modify time") || q.includes("different time")) {
     newState.time = null;
     return newState;
   }
@@ -166,12 +201,11 @@ export const extractMiloSlots = (
       }
     }
     if (!newState.selectedVehicle && userVehicles.length > 0) {
-      // Fallback to first vehicle if button clicked
       newState.selectedVehicle = userVehicles[0];
     }
   }
 
-  // 3. Extract Destination / Origin from "to <Place>" or "from <Place>" or prompt pills
+  // 3. Extract Destination / Origin
   if (q.startsWith("to ") || q.startsWith("driving to ") || q.includes("destination ")) {
     newState.destination = query.replace(/^to\s+/i, "").replace(/^driving to\s+/i, "").replace(/^destination\s+/i, "").trim();
   } else if (q.startsWith("from ") || q.includes("pickup ")) {
@@ -194,13 +228,12 @@ export const extractMiloSlots = (
   }
 
   // 4. Extract Departure/Travel Time
-  const timeMatch = q.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
+  const timeMatch = q.match(/(\d{1,2}(?:[\s:]\d{2})?\s*(?:am|pm)?)/i);
   if (timeMatch && !timeMatch[0].includes("202")) {
-    let t = timeMatch[0].toUpperCase().trim();
-    if (!t.includes("AM") && !t.includes("PM")) {
-      t += " AM";
+    const formatted = formatRawTimeTo12Hour(timeMatch[0]);
+    if (formatted) {
+      newState.time = formatted;
     }
-    newState.time = t;
   }
 
   // 5. Extract Date
@@ -246,7 +279,6 @@ export const runMiloConversationalEngine = (
   if (updatedState.pendingLocationConfirmation) {
     const pending = updatedState.pendingLocationConfirmation;
 
-    // Check if user confirmed
     if (q.includes("yes") || q.includes("correct") || q.includes("confirm") || q.includes("yeah") || q.includes("right") || q.includes("that's it") || q.includes("looks good") || q.includes("accept")) {
       if (pending.slotType === "destination") {
         updatedState.destination = pending.resolvedAddress;
@@ -262,6 +294,67 @@ export const runMiloConversationalEngine = (
         suggestedPrompts: ["To GIFT City", "To Office", "To Bopal"]
       };
     }
+  }
+
+  // 0.5 TIME RE-CONFIRMATION LOOP HANDLING
+  if (updatedState.pendingTimeConfirmation) {
+    const pendingT = updatedState.pendingTimeConfirmation;
+    if (q.includes("yes") || q.includes("confirm") || q.includes("correct") || q.includes("yeah") || q.includes("right") || q.includes("that's it")) {
+      updatedState.time = pendingT.formattedTime;
+      updatedState.pendingTimeConfirmation = null;
+      if (updatedState.confirmationData) {
+        if (updatedState.pendingConfirmation === "COMMUTE_REQUEST") {
+          updatedState.confirmationData.desiredTime = pendingT.formattedTime;
+        } else if (updatedState.pendingConfirmation === "OFFER") {
+          updatedState.confirmationData.departureTime = pendingT.formattedTime;
+        }
+      }
+      // Continue to re-render updated summary card
+    } else if (q.includes("no") || q.includes("change") || q.includes("re-enter") || q.includes("different")) {
+      updatedState.pendingTimeConfirmation = null;
+      updatedState.time = null;
+      return {
+        text: `🤖 No problem! Please select or type your preferred departure time below:`,
+        updatedState,
+        actionCard: {
+          type: "TIME_EDIT_PICKER",
+          data: { currentTime: sessionState.time || "08:30 AM" }
+        },
+        suggestedPrompts: ["7:30 AM", "8:15 AM", "9:00 AM", "5:30 PM", "6:15 PM", "7:00 PM"]
+      };
+    }
+  }
+
+  // 0.6 EDIT TIME PROMPT HANDLING
+  if (q.includes("edit time") || q.includes("change time") || q.includes("modify time")) {
+    updatedState.time = null;
+    return {
+      text: `⏰ **Select or Type Departure Time:**\n\nPick a time below or type your custom departure time *(e.g. 7:45 AM, 9:15 AM, 5:30 PM, 6:15 PM)*:`,
+      updatedState,
+      actionCard: {
+        type: "TIME_EDIT_PICKER",
+        data: { currentTime: sessionState.time || "08:30 AM" }
+      },
+      suggestedPrompts: ["7:30 AM", "8:15 AM", "9:00 AM", "5:30 PM", "6:15 PM", "7:00 PM"]
+    };
+  }
+
+  // 0.7 EDIT VEHICLE PROMPT HANDLING
+  if (q.includes("edit vehicle") || q.includes("change vehicle") || q.includes("change car")) {
+    updatedState.selectedVehicle = null;
+    const userVehicles = (currentUser?.vehicles && currentUser.vehicles.length > 0)
+      ? currentUser.vehicles
+      : [
+          { type: "Electric", model: "Tesla Model 3", plateNumber: "EV-770" },
+          { type: "Electric", model: "Hyundai Ioniq 5", plateNumber: "EV-502" }
+        ];
+    const vehiclePrompts = userVehicles.map(v => `🚘 ${v.model} (${v.plateNumber || "EV-770"})`);
+
+    return {
+      text: `🤖 Which vehicle will you be driving today, **${currentUser.name}**?`,
+      updatedState,
+      suggestedPrompts: vehiclePrompts
+    };
   }
 
   // 1. GREETINGS & PLEASANTRIES
@@ -468,9 +561,13 @@ export const runMiloConversationalEngine = (
 
       if (!updatedState.time) {
         return {
-          text: `🤖 What time would you like to depart from **${updatedState.origin}**?`,
+          text: `🤖 What time would you like to depart from **${updatedState.origin}**?\n\nSelect a time below or type your custom time *(e.g. 7:45 AM, 9:15 AM)*:`,
           updatedState,
-          suggestedPrompts: ["8:00 AM", "8:30 AM", "9:00 AM", "6:00 PM"]
+          actionCard: {
+            type: "TIME_EDIT_PICKER",
+            data: { currentTime: "08:30 AM" }
+          },
+          suggestedPrompts: ["7:30 AM", "8:15 AM", "9:00 AM", "5:30 PM", "6:15 PM", "7:00 PM"]
         };
       }
 
@@ -478,7 +575,7 @@ export const runMiloConversationalEngine = (
       const requestDraft = {
         pickup: updatedState.origin,
         destination: updatedState.destination,
-        desiredTime: updatedState.time || "8:30 AM",
+        desiredTime: updatedState.time || "08:30 AM",
         rideDate: updatedState.date || "Today",
         seatsNeeded: updatedState.seats || 1
       };
@@ -528,9 +625,13 @@ export const runMiloConversationalEngine = (
     // Step 3: Departure Time & Date
     if (!updatedState.time) {
       return {
-        text: `🤖 Got it: **${updatedState.origin} → ${updatedState.destination}**. What time are you leaving?`,
+        text: `🤖 Got it: **${updatedState.origin} → ${updatedState.destination}**. What time are you leaving?\n\nSelect a time below or type your custom departure time *(e.g. 7:45 AM, 9:15 AM)*:`,
         updatedState,
-        suggestedPrompts: ["Leaving at 8:00 AM", "Leaving at 8:30 AM", "Leaving at 6:00 PM"]
+        actionCard: {
+          type: "TIME_EDIT_PICKER",
+          data: { currentTime: "08:30 AM" }
+        },
+        suggestedPrompts: ["7:30 AM", "8:15 AM", "9:00 AM", "5:30 PM", "6:15 PM", "7:00 PM"]
       };
     }
 

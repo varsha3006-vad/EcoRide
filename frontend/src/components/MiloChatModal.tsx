@@ -702,6 +702,29 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
+                      {/* TIME EDIT PICKER CARD */}
+                      {msg.actionCard.type === "TIME_EDIT_PICKER" && (
+                        <div className="bg-slate-950/95 border-2 border-cyan-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
+                          <div className="flex items-center gap-2 text-cyan-400 font-bold border-b border-slate-800 pb-2">
+                            <Clock className="h-4 w-4" /> Departure Time Picker
+                          </div>
+                          <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                            <span className="text-slate-300 text-xs font-semibold">Select Any Custom Time:</span>
+                            <input
+                              type="time"
+                              defaultValue="08:30"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val) {
+                                  handleSend(val);
+                                }
+                              }}
+                              className="bg-slate-950 text-cyan-300 font-mono font-black border border-cyan-500/50 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400 cursor-pointer shadow-inner"
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       {/* REQUEST CONFIRMATION CARD */}
                       {msg.actionCard.type === "REQUEST_CONFIRMATION" && (
                         <div className="bg-slate-950/95 border-2 border-emerald-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
