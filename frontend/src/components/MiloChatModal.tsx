@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import MandatoryTermsModal from "@/components/MandatoryTermsModal";
-import { resolveLocationWithGoogleMaps } from "@/utils/locationResolver";
+import { resolveLocationWithGoogleMaps, getUserFrequentLocations } from "@/utils/locationResolver";
 
 interface MiloChatModalProps {
   isOpen: boolean;
@@ -198,42 +198,50 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
 
     setTimeout(async () => {
       // Check if custom location resolution & confirmation loop is needed
-      const needsDestination = sessionState.intent === "FIND_RIDE" && !sessionState.destination && !sessionState.pendingLocationConfirmation;
-      const needsOrigin = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE") && sessionState.destination && !sessionState.origin && !sessionState.pendingLocationConfirmation;
+      const needsDestination = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE" || sessionState.intent === "REQUEST_RIDE") && !sessionState.destination && !sessionState.pendingLocationConfirmation;
+      const needsOrigin = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE" || sessionState.intent === "REQUEST_RIDE") && sessionState.destination && !sessionState.origin && !sessionState.pendingLocationConfirmation;
 
-      const isYesNoAnswer = query.toLowerCase().includes("yes") || query.toLowerCase().includes("no") || query.toLowerCase().includes("correct") || query.toLowerCase().includes("confirm");
+      const qLower = query.toLowerCase().trim();
+      const isYesNoAnswer = qLower.includes("yes") || qLower.includes("no") || qLower.includes("correct") || qLower.includes("confirm");
+      const isTriggerCommand = qLower.includes("find a ride") || qLower.includes("offer a ride") || qLower.includes("request a ride") || qLower.includes("find ride") || qLower.includes("search ride");
 
-      if ((needsDestination || needsOrigin) && !isYesNoAnswer && !query.startsWith("To ") && !query.startsWith("From ")) {
-        const slotType = needsDestination ? "destination" : "origin";
-        const res = await resolveLocationWithGoogleMaps(query);
+      if ((needsDestination || needsOrigin) && !isYesNoAnswer && !isTriggerCommand) {
+        const rawPlace = query.replace(/^to\s+/i, "").replace(/^from\s+/i, "").replace(/^driving to\s+/i, "").trim();
+        const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests).map(l => l.toLowerCase());
+        const isFrequent = frequentLocations.some(fl => rawPlace.toLowerCase().includes(fl) || fl.includes(rawPlace.toLowerCase()));
 
-        if (res && res.resolvedAddress) {
-          const updatedStateWithLoc: MiloSessionState = {
-            ...sessionState,
-            pendingLocationConfirmation: {
-              rawInput: query,
-              resolvedAddress: res.resolvedAddress,
-              slotType
-            }
-          };
-          setSessionState(updatedStateWithLoc);
+        if (!isFrequent && rawPlace.length > 2) {
+          const slotType = needsDestination ? "destination" : "origin";
+          const res = await resolveLocationWithGoogleMaps(rawPlace);
 
-          const miloReply: MiloMessageThreadItem = {
-            id: `milo-${Date.now()}`,
-            sender: "milo",
-            text: `🤖 I checked Google Maps for your query. I found:\n\n📍 **${res.resolvedAddress}**\n\nIs this the exact location you are traveling ${slotType === "destination" ? "to" : "from"}?`,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            actionCard: {
-              type: "LOCATION_CONFIRMATION",
-              data: res
-            },
-            suggestedPrompts: ["✅ Yes, that's correct", "❌ No, let me clarify"]
-          };
+          if (res && res.resolvedAddress) {
+            const updatedStateWithLoc: MiloSessionState = {
+              ...sessionState,
+              pendingLocationConfirmation: {
+                rawInput: rawPlace,
+                resolvedAddress: res.resolvedAddress,
+                slotType
+              }
+            };
+            setSessionState(updatedStateWithLoc);
 
-          setMessages(prev => [...prev, miloReply]);
-          setIsTyping(false);
-          speakText(miloReply.text);
-          return;
+            const miloReply: MiloMessageThreadItem = {
+              id: `milo-${Date.now()}`,
+              sender: "milo",
+              text: `🤖 I checked Google Maps for your query. I found:\n\n📍 **${res.resolvedAddress}**\n\nIs this the exact location you are traveling ${slotType === "destination" ? "to" : "from"}?`,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              actionCard: {
+                type: "LOCATION_CONFIRMATION",
+                data: res
+              },
+              suggestedPrompts: ["✅ Yes, that's correct", "❌ No, let me clarify"]
+            };
+
+            setMessages(prev => [...prev, miloReply]);
+            setIsTyping(false);
+            speakText(miloReply.text);
+            return;
+          }
         }
       }
 

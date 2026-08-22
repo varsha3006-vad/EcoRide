@@ -146,7 +146,7 @@ export const extractMiloSlots = (
   currentState: MiloSessionState,
   currentUser: Employee
 ): MiloSessionState => {
-  const q = query.toLowerCase();
+  const q = query.toLowerCase().trim();
   const newState = { ...currentState, history: [...(currentState.history || []), query] };
 
   // Handle Edit Time request
@@ -164,6 +164,50 @@ export const extractMiloSlots = (
   // Handle Edit Pickup request
   if (q.includes("edit pickup") || q.includes("change pickup") || q.includes("modify pickup") || q.includes("change origin")) {
     newState.origin = null;
+    return newState;
+  }
+
+  // Explicit Clean Session Reset Triggers
+  const isFindRideTrigger = q === "find a ride" || q === "🚗 find a ride" || q === "find ride" || q === "search ride" || q === "🚗 find another ride";
+  const isOfferRideTrigger = q === "offer a ride" || q === "➕ offer a ride" || q === "offer ride" || q === "post a ride" || q === "➕ offer my own ride";
+  const isRequestRideTrigger = q === "request a ride" || q === "post pickup request" || q === "need a pickup" || q === "ride request";
+
+  if (isFindRideTrigger) {
+    newState.intent = "FIND_RIDE";
+    newState.destination = null;
+    newState.origin = null;
+    newState.time = null;
+    newState.date = null;
+    newState.flowStep = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
+    return newState;
+  }
+
+  if (isOfferRideTrigger) {
+    newState.intent = "OFFER_RIDE";
+    newState.destination = null;
+    newState.origin = null;
+    newState.time = null;
+    newState.date = null;
+    newState.seats = null;
+    newState.selectedVehicle = null;
+    newState.flowStep = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
+    return newState;
+  }
+
+  if (isRequestRideTrigger) {
+    newState.intent = "REQUEST_RIDE";
+    newState.destination = null;
+    newState.origin = null;
+    newState.time = null;
+    newState.date = null;
+    newState.seats = null;
+    newState.flowStep = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
     return newState;
   }
 
