@@ -942,8 +942,8 @@ export const runMiloConversationalEngine = (
 
     const myRequestsList = commuteRequests.filter(cr => {
       const isRequester = cr.requesterId === currentUser.id || (cr.requesterName && cr.requesterName.toLowerCase() === currentUser.name.toLowerCase());
-      const isActiveStatus = cr.status !== "Completed" && cr.status !== "Fulfilled" && cr.status !== "Cancelled";
-      return isRequester && isActiveStatus;
+      const isPendingStatus = cr.status === "Pending" || cr.status === "Open";
+      return isRequester && isPendingStatus;
     }).sort((a, b) => {
       const msA = parseRideDateTimeToMs(a.rideDate, a.desiredTime);
       const msB = parseRideDateTimeToMs(b.rideDate, b.desiredTime);
