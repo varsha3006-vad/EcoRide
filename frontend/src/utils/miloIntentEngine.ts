@@ -359,6 +359,29 @@ export const extractMiloSlots = (
     }
   }
 
+  // 3.5 Fallback Standalone Location Entity Assignment
+  if (!newState.destination && !isConversationalOrCommandPhrase(query) && q.length > 1) {
+    const isYesNo = q.includes("yes") || q.includes("no") || q.includes("correct") || q.includes("confirm");
+    if (!isYesNo) {
+      const cleanedPlace = query
+        .replace(/^to\s+/i, "")
+        .replace(/^from\s+/i, "")
+        .replace(/^going to\s+/i, "")
+        .replace(/^traveling to\s+/i, "")
+        .replace(/^driving to\s+/i, "")
+        .replace(/^destination\s+/i, "")
+        .replace(/^pickup\s+/i, "")
+        .trim();
+
+      if (cleanedPlace.length > 1) {
+        newState.destination = cleanedPlace;
+        if (!newState.intent) {
+          newState.intent = "FIND_RIDE";
+        }
+      }
+    }
+  }
+
   // 4. Extract Departure/Travel Time
   const timeMatch = q.match(/(\d{1,2}(?:[\s:]\d{2})?\s*(?:am|pm)?)/i);
   if (timeMatch && !timeMatch[0].includes("202")) {

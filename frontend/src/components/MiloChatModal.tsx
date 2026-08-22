@@ -226,7 +226,7 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
           .trim();
 
         const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests).map(l => l.toLowerCase());
-        const isFrequent = frequentLocations.some(fl => rawPlace.toLowerCase().includes(fl) || fl.includes(rawPlace.toLowerCase()));
+        const isFrequent = frequentLocations.some(fl => fl === rawPlace.toLowerCase() || rawPlace.toLowerCase() === `to ${fl}` || rawPlace.toLowerCase() === `from ${fl}`);
 
         if (!isFrequent && rawPlace.length > 2) {
           const slotType = needsDestination ? "destination" : "origin";
