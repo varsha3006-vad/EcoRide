@@ -85,51 +85,34 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   history: []
 };
 
-// Conversational Phrase & Command Guard
+// Conversational Phrase & Command Guard with Strict Word-Boundaries
 export const isConversationalOrCommandPhrase = (query: string): boolean => {
   const q = query.toLowerCase().trim();
 
-  // Greetings & Pleasantries
-  if (
-    q === "hi" || q === "hi milo" || q === "hello" || q === "hello milo" || q === "hey" || q === "hey milo" ||
-    q.startsWith("hi ") || q.startsWith("hello ") || q.startsWith("hey ") || q.includes("good morning") ||
-    q.includes("good evening") || q.includes("good afternoon") || q === "yo" || q === "yo milo"
-  ) {
-    return true;
+  // Exact word boundary regex for greetings
+  if (/\b(hi|hello|hey|yo|greetings|good morning|good evening|good afternoon)\b/i.test(q)) {
+    if (!q.includes("hitech") && !q.includes("hi-tech") && !q.includes("hi tech")) {
+      return true;
+    }
   }
 
   // Small Talk & Inquiries
-  if (
-    q.includes("how are you") || q.includes("who are you") || q.includes("what can you do") ||
-    q.includes("thanks") || q.includes("thank you") || q === "cool" || q === "awesome" ||
-    q === "ok" || q === "okay" || q === "fine" || q === "nice" || q.includes("help")
-  ) {
+  if (/\b(how are you|who are you|what can you do|thanks|thank you|awesome|great|cool|okay|fine)\b/i.test(q)) {
     return true;
   }
 
   // Flow Control & Reset Commands
-  if (
-    q === "cancel" || q === "reset" || q === "start over" || q === "stop" || q === "nevermind" ||
-    q === "back" || q === "main menu" || q === "menu" || q.includes("cancel request") || q.includes("cancel ride")
-  ) {
+  if (/\b(cancel|reset|start over|stop|nevermind|back|main menu|menu)\b/i.test(q)) {
     return true;
   }
 
   // System Queries
-  if (
-    q.includes("my rides") || q.includes("my schedule") || q.includes("esg") || q.includes("carbon") ||
-    q.includes("trees") || q.includes("credits") || q.includes("safety") || q.includes("terms") ||
-    q.includes("sos") || q.includes("emergency") || q.includes("my profile") || q.includes("history")
-  ) {
+  if (/\b(my rides|my schedule|esg|carbon|trees|credits|safety|terms|sos|emergency|my profile|history)\b/i.test(q)) {
     return true;
   }
 
   // Intent Trigger Buttons
-  if (
-    q.includes("find a ride") || q.includes("offer a ride") || q.includes("request a ride") ||
-    q.includes("find ride") || q.includes("offer ride") || q.includes("search ride") ||
-    q.includes("edit time") || q.includes("edit vehicle") || q.includes("edit pickup")
-  ) {
+  if (/\b(find a ride|offer a ride|request a ride|find ride|offer ride|search ride|edit time|edit vehicle|edit pickup)\b/i.test(q)) {
     return true;
   }
 
@@ -200,21 +183,19 @@ export const extractMiloSlots = (
   const q = query.toLowerCase().trim();
   const newState = { ...currentState, history: [...(currentState.history || []), query] };
 
-  // Handle Greetings & Conversational Context Switching
-  if (
-    q === "hi" || q === "hi milo" || q === "hello" || q === "hello milo" || q === "hey" || q === "hey milo" ||
-    q.startsWith("hi ") || q.startsWith("hello ") || q.startsWith("hey ") || q.includes("good morning") ||
-    q.includes("good evening") || q.includes("who are you") || q.includes("how are you") || q.includes("thanks")
-  ) {
-    newState.intent = "GREETING";
-    newState.flowStep = null;
-    newState.pendingLocationConfirmation = null;
-    newState.pendingTimeConfirmation = null;
-    return newState;
+  // Handle Greetings & Conversational Context Switching (Strict Word-Boundary)
+  if (/\b(hi|hello|hey|yo|greetings|good morning|good evening)\b/i.test(q)) {
+    if (!q.includes("hitech") && !q.includes("hi-tech") && !q.includes("hi tech")) {
+      newState.intent = "GREETING";
+      newState.flowStep = null;
+      newState.pendingLocationConfirmation = null;
+      newState.pendingTimeConfirmation = null;
+      return newState;
+    }
   }
 
   // Handle Cancel & Flow Reset
-  if (q === "cancel" || q === "reset" || q === "start over" || q === "stop" || q === "nevermind") {
+  if (/\b(cancel|reset|start over|stop|nevermind)\b/i.test(q)) {
     newState.intent = null;
     newState.destination = null;
     newState.origin = null;
@@ -292,7 +273,7 @@ export const extractMiloSlots = (
     return newState;
   }
 
-  // 1. Detect Intent
+  // 1. Detect Intent (Strict Word Boundaries)
   if (q.includes("request a ride") || q.includes("post pickup request") || q.includes("post a request") || q.includes("need a pickup") || q.includes("ride request") || q.includes("post request")) {
     newState.intent = "REQUEST_RIDE";
   } else if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
@@ -309,12 +290,14 @@ export const extractMiloSlots = (
     newState.intent = "CANCEL_RIDE";
   } else if (q.includes("edit") || q.includes("change") || q.includes("modify")) {
     newState.intent = "EDIT_RIDE";
-  } else if (q.includes("sos") || q.includes("emergency") || q.includes("help") || q.includes("police") || q.includes("danger")) {
+  } else if (/\b(sos|emergency|police|danger)\b/i.test(q)) {
     newState.intent = "EMERGENCY";
-  } else if (q.includes("safety") || q.includes("terms") || q.includes("policy") || q.includes("liability") || q.includes("pin")) {
+  } else if (/\b(safety|liability|terms|policy)\b/i.test(q)) {
     newState.intent = "SAFETY_FAQ";
-  } else if (q.includes("hi") || q.includes("hello") || q.includes("hey") || q.includes("good morning") || q.includes("good evening") || q.includes("who are you") || q.includes("how are you") || q.includes("thanks") || q.includes("thank you")) {
-    newState.intent = "GREETING";
+  } else if (/\b(hi|hello|hey|greetings|who are you|how are you|thanks|thank you)\b/i.test(q)) {
+    if (!q.includes("hitech") && !q.includes("hi-tech") && !q.includes("hi tech")) {
+      newState.intent = "GREETING";
+    }
   }
 
   // 2. Vehicle Selection Extraction
