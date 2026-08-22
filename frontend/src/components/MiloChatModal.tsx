@@ -39,7 +39,8 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     hasAcceptedTerms,
     createRide,
     requestJoinRide,
-    cancelRide
+    cancelRide,
+    postCommuteRequest
   } = useAppState();
 
   const [sessionState, setSessionState] = useState<MiloSessionState>(INITIAL_MILO_SESSION);
@@ -297,6 +298,35 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
       luggageAllowed: true
     });
     onClose();
+  };
+
+  const handlePostCommuteRequestAction = async (draft: any) => {
+    if (!hasAcceptedTerms) {
+      setShowTermsModal(true);
+      return;
+    }
+    if (postCommuteRequest) {
+      await postCommuteRequest({
+        pickup: draft.pickup || "Bopal",
+        destination: draft.destination || "GIFT City",
+        desiredTime: draft.desiredTime || "08:30 AM",
+        rideDate: draft.rideDate || "Today",
+        seatsNeeded: draft.seatsNeeded || 1,
+        city: draft.city || "Bangalore"
+      });
+    }
+
+    const miloSuccess: MiloMessageThreadItem = {
+      id: `milo-${Date.now()}`,
+      sender: "milo",
+      text: `🎉 **Pickup Request Published Successfully!**\n\nYour commute request from **${draft.pickup} → ${draft.destination}** at **${draft.desiredTime}** is now live. Nearby drivers will be notified automatically!`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      suggestedPrompts: ["🚗 Find another Ride", "📅 View My Rides", "🌿 Show my ESG score"]
+    };
+
+    setMessages(prev => [...prev, miloSuccess]);
+    setSessionState(INITIAL_MILO_SESSION);
+    speakText(miloSuccess.text);
   };
 
   const handleCancelRideAction = (rideId: string) => {
@@ -655,6 +685,37 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                               className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
                             >
                               ❌ No, re-enter
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* REQUEST CONFIRMATION CARD */}
+                      {msg.actionCard.type === "REQUEST_CONFIRMATION" && (
+                        <div className="bg-slate-950/95 border-2 border-emerald-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
+                          <div className="flex items-center gap-2 text-emerald-400 font-bold border-b border-slate-800 pb-2">
+                            <Plus className="h-4 w-4" /> Confirm Pickup Request Details
+                          </div>
+                          <div className="space-y-1.5 text-xs text-slate-300">
+                            <p><span className="text-slate-500 font-bold">Destination:</span> <span className="font-semibold text-white">{msg.actionCard.data.destination}</span></p>
+                            <p><span className="text-slate-500 font-bold">Pickup Location:</span> <span className="font-semibold text-white">{msg.actionCard.data.pickup}</span></p>
+                            <p><span className="text-slate-500 font-bold">Departure Time:</span> <span className="font-bold text-cyan-400">{msg.actionCard.data.desiredTime} ({msg.actionCard.data.rideDate || "Today"})</span></p>
+                            <p><span className="text-slate-500 font-bold">Seats Needed:</span> <span className="font-semibold text-white">{msg.actionCard.data.seatsNeeded} seat</span></p>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handlePostCommuteRequestAction(msg.actionCard?.data)}
+                              className="flex-1 py-2.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                            >
+                              Post Pickup Request
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSend("Cancel")}
+                              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
+                            >
+                              Cancel
                             </button>
                           </div>
                         </div>

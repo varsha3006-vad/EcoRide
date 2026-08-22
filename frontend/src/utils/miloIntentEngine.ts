@@ -21,13 +21,14 @@ export interface MiloSessionState {
   intent: MiloIntent | null;
   origin: string | null;
   destination: string | null;
-  date: string | null; // e.g. "2026-08-22" or "tomorrow"
+  date: string | null; // e.g. "2026-08-22" or "today"
   time: string | null; // e.g. "08:30 AM"
   seats: number | null;
   targetColleagueName: string | null;
   selectedRideId: string | null;
-  pendingConfirmation: "OFFER" | "JOIN" | "CANCEL" | "EDIT" | null;
+  pendingConfirmation: "OFFER" | "JOIN" | "CANCEL" | "EDIT" | "COMMUTE_REQUEST" | null;
   confirmationData: any | null;
+  flowStep: "ASK_SEARCH_TODAY" | "NO_RIDES_FALLBACK" | "BUILDING_REQUEST" | "CONFIRM_REQUEST" | null;
   pendingLocationConfirmation: {
     rawInput: string;
     resolvedAddress: string;
@@ -47,7 +48,8 @@ export interface MiloActionCardData {
     | "ESG_REPORT"
     | "SAFETY_TERMS_REQUIRED"
     | "EMERGENCY_ALERT"
-    | "LOCATION_CONFIRMATION";
+    | "LOCATION_CONFIRMATION"
+    | "REQUEST_CONFIRMATION";
   data: any;
 }
 
@@ -69,6 +71,7 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   selectedRideId: null,
   pendingConfirmation: null,
   confirmationData: null,
+  flowStep: null,
   pendingLocationConfirmation: null,
   history: []
 };
@@ -133,7 +136,7 @@ export const extractMiloSlots = (
     newState.intent = "GREETING";
   }
 
-  // 2. Colleague Name Matching (e.g. "Is Rahul driving?", "Rides with Priya")
+  // 2. Colleague Name Matching
   for (const emp of employees) {
     const firstName = emp.name.split(" ")[0].toLowerCase();
     if (q.includes(firstName) || q.includes(emp.name.toLowerCase())) {
@@ -145,23 +148,29 @@ export const extractMiloSlots = (
     }
   }
 
-  // 3. Extract Origin & Destination patterns (e.g. "from Bopal to GIFT City")
-  const fromToMatch = q.match(/from\s+([a-z0-9\s]+?)\s+to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
-  if (fromToMatch) {
-    newState.origin = fromToMatch[1].trim();
-    newState.destination = fromToMatch[2].trim();
+  // 3. Extract Destination / Origin from "to <Place>" or "from <Place>" or clicking prompt pills
+  if (q.startsWith("to ") || q.includes("destination ")) {
+    newState.destination = query.replace(/^to\s+/i, "").replace(/^destination\s+/i, "").trim();
+  } else if (q.startsWith("from ") || q.includes("pickup ")) {
+    newState.origin = query.replace(/^from\s+/i, "").replace(/^pickup\s+/i, "").trim();
   } else {
-    const toMatch = q.match(/to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
-    if (toMatch && !newState.destination) {
-      newState.destination = toMatch[1].trim();
-    }
-    const fromMatch = q.match(/from\s+([a-z0-9\s]+?)(?=\s+to|\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
-    if (fromMatch && !newState.origin) {
-      newState.origin = fromMatch[1].trim();
+    const fromToMatch = q.match(/from\s+([a-z0-9\s]+?)\s+to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
+    if (fromToMatch) {
+      newState.origin = fromToMatch[1].trim();
+      newState.destination = fromToMatch[2].trim();
+    } else {
+      const toMatch = q.match(/to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
+      if (toMatch && !newState.destination) {
+        newState.destination = toMatch[1].trim();
+      }
+      const fromMatch = q.match(/from\s+([a-z0-9\s]+?)(?=\s+to|\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
+      if (fromMatch && !newState.origin) {
+        newState.origin = fromMatch[1].trim();
+      }
     }
   }
 
-  // 4. Extract Departure/Travel Time (e.g. "8:30", "8:00", "8 am", "6 pm")
+  // 4. Extract Departure/Travel Time
   const timeMatch = q.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
   if (timeMatch && !timeMatch[0].includes("202")) {
     let t = timeMatch[0].toUpperCase().trim();
@@ -177,10 +186,10 @@ export const extractMiloSlots = (
     tomorrow.setDate(tomorrow.getDate() + 1);
     newState.date = tomorrow.toISOString().split("T")[0];
   } else if (q.includes("today")) {
-    newState.date = new Date().toISOString().split("T")[0];
+    newState.date = "Today";
   }
 
-  // 6. Extract Seats (e.g. "2 seats", "1 seat")
+  // 6. Extract Seats
   if (q.includes("2 seats") || q.includes("two seats")) newState.seats = 2;
   else if (q.includes("3 seats") || q.includes("three seats")) newState.seats = 3;
   else if (q.includes("1 seat") || q.includes("one seat")) newState.seats = 1;
@@ -222,8 +231,7 @@ export const runMiloConversationalEngine = (
         updatedState.origin = pending.resolvedAddress;
       }
       updatedState.pendingLocationConfirmation = null;
-
-      // Fall through to process next intent step naturally with confirmed location!
+      // Continue naturally to next step
     } else if (q.includes("no") || q.includes("wrong") || q.includes("change") || q.includes("re-enter") || q.includes("different") || q.includes("cancel")) {
       updatedState.pendingLocationConfirmation = null;
       return {
@@ -334,8 +342,9 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 6. FIND_RIDE INTENT
+  // 6. FIND_RIDE INTENT - INTUITIVE STEP-BY-STEP FLOW
   if (updatedState.intent === "FIND_RIDE") {
+    // Step 0: No destination set yet -> Ask destination with dynamic frequent locations
     if (!updatedState.destination) {
       const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
       const dynamicPrompts = frequentLocations.map(loc => `To ${loc}`);
@@ -347,54 +356,125 @@ export const runMiloConversationalEngine = (
       };
     }
 
-    if (!updatedState.origin) {
-      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
-      const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
-
+    // Step 1: Destination is set, but flowStep is null -> Ask if user wants to find a ride for today
+    if (updatedState.destination && !updatedState.flowStep && !updatedState.time && !updatedState.date) {
+      updatedState.flowStep = "ASK_SEARCH_TODAY";
       return {
-        text: `🤖 Got it, going to **${updatedState.destination}**. What area will you be starting from?\n\nSelect your starting location or type below:`,
+        text: `🤖 Great! Would you like me to find an active ride to **${updatedState.destination}** for today?`,
         updatedState,
-        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
+        suggestedPrompts: ["✅ Yes, find a ride for today", "📅 Specify custom time & date"]
       };
     }
 
-    if (!updatedState.time && !updatedState.date) {
-      return {
-        text: `🤖 Perfect: **${updatedState.origin} → ${updatedState.destination}**. What time would you like to leave tomorrow?`,
-        updatedState,
-        suggestedPrompts: ["Around 8:30 AM", "Around 9:00 AM", "Around 6:00 PM"]
-      };
+    // Step 2: User responds to "ASK_SEARCH_TODAY" or requests search
+    if (updatedState.flowStep === "ASK_SEARCH_TODAY" || (q.includes("find a ride for today") || q.includes("yes, find") || q.includes("search today"))) {
+      if (q.includes("yes") || q.includes("find a ride for today") || q.includes("search today") || q === "yes") {
+        updatedState.date = "Today";
+        updatedState.time = updatedState.time || "08:30 AM";
+      }
+
+      // Perform ride search
+      const destLower = (updatedState.destination || "").toLowerCase();
+      const availableRides = rides.filter(
+        r => r.hostId !== currentUser.id && r.status === "Published" && r.seatsAvailable > 0 &&
+             (destLower === "" || (r.destination || "").toLowerCase().includes(destLower) || destLower.includes((r.destination || "").toLowerCase()))
+      );
+
+      const matchesWithScore = availableRides.map(r => ({
+        ride: r,
+        score: calculateRideMatchScore(r, updatedState.origin, updatedState.destination, updatedState.time)
+      })).sort((a, b) => b.score - a.score);
+
+      if (matchesWithScore.length > 0) {
+        updatedState.flowStep = null;
+        const topMatches = matchesWithScore.slice(0, 3);
+        return {
+          text: `🤖 Found **${matchesWithScore.length} matching ride(s)** to **${updatedState.destination}** around ${updatedState.time || "8:30 AM"}:`,
+          updatedState,
+          actionCard: {
+            type: "RIDE_MATCHES",
+            data: { matches: topMatches, origin: updatedState.origin || "Nearby", destination: updatedState.destination }
+          },
+          suggestedPrompts: ["🚗 View Top Match", "➕ Offer my own Ride", "📅 My Rides"]
+        };
+      } else {
+        // Fallback: No matching rides found! Offer to build pickup request
+        updatedState.flowStep = "NO_RIDES_FALLBACK";
+        return {
+          text: `🤖 No active rides are available to **${updatedState.destination}** at the moment.\n\nWould you like me to post a **pickup & drop request** for you so nearby colleague drivers get notified when they post a ride?`,
+          updatedState,
+          suggestedPrompts: ["✅ Yes, post pickup request", "❌ No, thanks"]
+        };
+      }
     }
 
-    const availableRides = rides.filter(
-      r => r.hostId !== currentUser.id && r.status === "Published" && r.seatsAvailable > 0
-    );
+    // Step 3: Handle Fallback "NO_RIDES_FALLBACK" user decision
+    if (updatedState.flowStep === "NO_RIDES_FALLBACK") {
+      if (q.includes("yes") || q.includes("post pickup request") || q.includes("pickup request")) {
+        updatedState.flowStep = "BUILDING_REQUEST";
+        // Check if origin/pickup is missing
+        if (!updatedState.origin) {
+          const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+          const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
 
-    const matchesWithScore = availableRides.map(r => ({
-      ride: r,
-      score: calculateRideMatchScore(r, updatedState.origin, updatedState.destination, updatedState.time)
-    })).sort((a, b) => b.score - a.score);
+          return {
+            text: `🤖 Great! What is your **pickup location**?`,
+            updatedState,
+            suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
+          };
+        }
+      } else if (q.includes("no") || q.includes("thanks") || q.includes("cancel")) {
+        updatedState.flowStep = null;
+        return {
+          text: `🤖 Alright! Let me know whenever you'd like to search or offer another ride!`,
+          updatedState,
+          suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "📅 My Rides"]
+        };
+      }
+    }
 
-    if (matchesWithScore.length > 0) {
-      const topMatches = matchesWithScore.slice(0, 3);
+    // Step 4: Step-by-Step Request Builder (Check Pickup, Time, Date)
+    if (updatedState.flowStep === "BUILDING_REQUEST" || updatedState.intent === "FIND_RIDE") {
+      if (!updatedState.origin) {
+        const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+        const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
+
+        return {
+          text: `🤖 What is your **pickup location**?`,
+          updatedState,
+          suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
+        };
+      }
+
+      if (!updatedState.time) {
+        return {
+          text: `🤖 What time would you like to depart from **${updatedState.origin}**?`,
+          updatedState,
+          suggestedPrompts: ["8:00 AM", "8:30 AM", "9:00 AM", "6:00 PM"]
+        };
+      }
+
+      // All inputs collected! Show Verification Summary Card before posting
+      const requestDraft = {
+        pickup: updatedState.origin,
+        destination: updatedState.destination,
+        desiredTime: updatedState.time || "8:30 AM",
+        rideDate: updatedState.date || "Today",
+        seatsNeeded: updatedState.seats || 1
+      };
+
+      updatedState.flowStep = "CONFIRM_REQUEST";
+      updatedState.pendingConfirmation = "COMMUTE_REQUEST";
+      updatedState.confirmationData = requestDraft;
+
       return {
-        text: `🤖 Found **${matchesWithScore.length} matching ride(s)** from **${updatedState.origin} → ${updatedState.destination}** around ${updatedState.time || "8:30 AM"}:`,
+        text: `🤖 Here is your pickup request summary for verification:\n\n📍 **Destination:** ${requestDraft.destination}\n📍 **Pickup Location:** ${requestDraft.pickup}\n⏰ **Departure Time:** ${requestDraft.desiredTime} (${requestDraft.rideDate})\n💺 **Seats Needed:** ${requestDraft.seatsNeeded} seat\n\nWould you like me to publish this request now?`,
         updatedState,
         actionCard: {
-          type: "RIDE_MATCHES",
-          data: { matches: topMatches, origin: updatedState.origin, destination: updatedState.destination }
+          type: "REQUEST_CONFIRMATION",
+          data: requestDraft
         },
-        suggestedPrompts: ["🚗 View Top Match", "➕ Offer my own Ride", "📅 My Rides"]
-      };
-    } else {
-      return {
-        text: `🤖 I couldn't find an exact published ride from **${updatedState.origin} → ${updatedState.destination}** at that time.\n\nWould you like me to post a **pickup request** so nearby colleague drivers get notified?`,
-        updatedState,
-        suggestedPrompts: [
-          `Post pickup request for ${updatedState.time || "8:30 AM"}`,
-          "➕ Offer a Ride instead",
-          "📅 My Rides"
-        ]
+        suggestedPrompts: ["Post Pickup Request", "Cancel"]
       };
     }
   }
