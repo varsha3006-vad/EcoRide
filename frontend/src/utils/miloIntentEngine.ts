@@ -6,6 +6,7 @@ import { getUserFrequentLocations } from "@/utils/locationResolver";
 export type MiloIntent =
   | "FIND_RIDE"
   | "OFFER_RIDE"
+  | "REQUEST_RIDE"
   | "MY_RIDES"
   | "HISTORY"
   | "CANCEL_RIDE"
@@ -88,7 +89,6 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
 export const formatRawTimeTo12Hour = (raw: string): string => {
   let clean = raw.trim().toUpperCase();
 
-  // Handle 24h format e.g. "17:30", "07:45", "18:00"
   const match24 = clean.match(/^(\d{1,2}):(\d{2})$/);
   if (match24) {
     let h = parseInt(match24[1], 10);
@@ -99,7 +99,6 @@ export const formatRawTimeTo12Hour = (raw: string): string => {
     return `${h.toString().padStart(2, "0")}:${m} ${ampm}`;
   }
 
-  // Handle flexible format e.g. "7 45", "7:45", "745", "5:30 pm"
   const matchFlexible = clean.match(/^(\d{1,2})[\s:]?(\d{2})?\s*(AM|PM)?$/i);
   if (matchFlexible) {
     let h = parseInt(matchFlexible[1], 10);
@@ -162,8 +161,16 @@ export const extractMiloSlots = (
     return newState;
   }
 
+  // Handle Edit Pickup request
+  if (q.includes("edit pickup") || q.includes("change pickup") || q.includes("modify pickup") || q.includes("change origin")) {
+    newState.origin = null;
+    return newState;
+  }
+
   // 1. Detect Intent
-  if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
+  if (q.includes("request a ride") || q.includes("post pickup request") || q.includes("post a request") || q.includes("need a pickup") || q.includes("ride request") || q.includes("post request")) {
+    newState.intent = "REQUEST_RIDE";
+  } else if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
     newState.intent = "FIND_RIDE";
   } else if (q.includes("offer") || q.includes("driving") || q.includes("publish") || q.includes("give a ride") || q.includes("post a ride") || q.includes("i am driving") || q.includes("offering")) {
     newState.intent = "OFFER_RIDE";
@@ -309,7 +316,6 @@ export const runMiloConversationalEngine = (
           updatedState.confirmationData.departureTime = pendingT.formattedTime;
         }
       }
-      // Continue to re-render updated summary card
     } else if (q.includes("no") || q.includes("change") || q.includes("re-enter") || q.includes("different")) {
       updatedState.pendingTimeConfirmation = null;
       updatedState.time = null;
@@ -354,6 +360,19 @@ export const runMiloConversationalEngine = (
       text: `🤖 Which vehicle will you be driving today, **${currentUser.name}**?`,
       updatedState,
       suggestedPrompts: vehiclePrompts
+    };
+  }
+
+  // 0.8 EDIT PICKUP PROMPT HANDLING
+  if (q.includes("edit pickup") || q.includes("change pickup") || q.includes("modify pickup")) {
+    updatedState.origin = null;
+    const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+    const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
+
+    return {
+      text: `🤖 What is your updated **pickup location**?`,
+      updatedState,
+      suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
     };
   }
 
@@ -457,7 +476,79 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 6. FIND_RIDE INTENT - INTUITIVE STEP-BY-STEP FLOW
+  // 6. REQUEST_RIDE INTENT - DEDICATED STEP-BY-STEP PICKUP REQUEST BUILDER
+  if (updatedState.intent === "REQUEST_RIDE") {
+    // Step 1: Destination
+    if (!updatedState.destination) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `To ${loc}`);
+
+      return {
+        text: `🤖 Sure **${currentUser.name}**! Where are you traveling to?\n\nSelect from your frequent destinations or type any location below:`,
+        updatedState,
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["To GIFT City", "To Office", "To South Bopal"]
+      };
+    }
+
+    // Step 2: Pickup Location
+    if (!updatedState.origin) {
+      const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests);
+      const dynamicPrompts = frequentLocations.map(loc => `From ${loc}`);
+
+      return {
+        text: `🤖 Where would you like to be picked up from?`,
+        updatedState,
+        suggestedPrompts: dynamicPrompts.length > 0 ? dynamicPrompts : ["From Bopal", "From Indiranagar", "From South Bopal"]
+      };
+    }
+
+    // Step 3: Departure Time & Date
+    if (!updatedState.time) {
+      return {
+        text: `🤖 What time would you like to depart from **${updatedState.origin}**?\n\nSelect a time below or type your custom departure time *(e.g. 7:45 AM, 9:15 AM)*:`,
+        updatedState,
+        actionCard: {
+          type: "TIME_EDIT_PICKER",
+          data: { currentTime: "08:30 AM" }
+        },
+        suggestedPrompts: ["7:30 AM", "8:15 AM", "9:00 AM", "5:30 PM", "6:15 PM", "7:00 PM"]
+      };
+    }
+
+    // Step 4: Seats Needed
+    if (!updatedState.seats) {
+      return {
+        text: `🤖 How many seats do you need for your ride?`,
+        updatedState,
+        suggestedPrompts: ["1 seat", "2 seats", "3 seats"]
+      };
+    }
+
+    // Step 5: Summary Verification Card
+    const requestDraft = {
+      pickup: updatedState.origin,
+      destination: updatedState.destination,
+      desiredTime: updatedState.time || "08:30 AM",
+      rideDate: updatedState.date || "Today",
+      seatsNeeded: updatedState.seats || 1
+    };
+
+    updatedState.flowStep = "CONFIRM_REQUEST";
+    updatedState.pendingConfirmation = "COMMUTE_REQUEST";
+    updatedState.confirmationData = requestDraft;
+
+    return {
+      text: `🤖 Here is your pickup request summary for verification:\n\n📍 **Destination:** ${requestDraft.destination}\n📍 **Pickup Location:** ${requestDraft.pickup}\n⏰ **Departure Time:** ${requestDraft.desiredTime} (${requestDraft.rideDate})\n💺 **Seats Needed:** ${requestDraft.seatsNeeded} seat\n\nWould you like me to publish this request now?`,
+      updatedState,
+      actionCard: {
+        type: "REQUEST_CONFIRMATION",
+        data: requestDraft
+      },
+      suggestedPrompts: ["Post Pickup Request", "✏️ Edit Time", "✏️ Edit Pickup", "Cancel"]
+    };
+  }
+
+  // 6.5 FIND_RIDE INTENT - INTUITIVE STEP-BY-STEP RIDE SEARCH
   if (updatedState.intent === "FIND_RIDE") {
     // Step 0: Destination not set
     if (!updatedState.destination) {
@@ -591,7 +682,7 @@ export const runMiloConversationalEngine = (
           type: "REQUEST_CONFIRMATION",
           data: requestDraft
         },
-        suggestedPrompts: ["Post Pickup Request", "✏️ Edit Time", "Cancel"]
+        suggestedPrompts: ["Post Pickup Request", "✏️ Edit Time", "✏️ Edit Pickup", "Cancel"]
       };
     }
   }

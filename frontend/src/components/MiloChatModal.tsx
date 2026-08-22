@@ -754,6 +754,13 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                             </button>
                             <button
                               type="button"
+                              onClick={() => handleSend("Edit Pickup")}
+                              className="px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl border border-amber-500/40 cursor-pointer flex items-center gap-1"
+                            >
+                              ✏️ Edit Pickup
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleSend("Cancel")}
                               className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 cursor-pointer"
                             >
