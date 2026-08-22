@@ -9,8 +9,11 @@ export type MiloIntent =
   | "HISTORY"
   | "CANCEL_RIDE"
   | "EDIT_RIDE"
+  | "COLLEAGUE_SEARCH"
+  | "ESG_IMPACT"
   | "SAFETY_FAQ"
   | "EMERGENCY"
+  | "GREETING"
   | "UNKNOWN";
 
 export interface MiloSessionState {
@@ -20,13 +23,24 @@ export interface MiloSessionState {
   date: string | null; // e.g. "2026-08-22" or "tomorrow"
   time: string | null; // e.g. "08:30 AM"
   seats: number | null;
+  targetColleagueName: string | null;
   selectedRideId: string | null;
   pendingConfirmation: "OFFER" | "JOIN" | "CANCEL" | "EDIT" | null;
   confirmationData: any | null;
+  history: string[];
 }
 
 export interface MiloActionCardData {
-  type: "RIDE_MATCHES" | "OFFER_CONFIRMATION" | "JOIN_CONFIRMATION" | "CANCEL_CONFIRMATION" | "MY_RIDES_LIST" | "SAFETY_TERMS_REQUIRED" | "EMERGENCY_ALERT";
+  type:
+    | "RIDE_MATCHES"
+    | "OFFER_CONFIRMATION"
+    | "JOIN_CONFIRMATION"
+    | "CANCEL_CONFIRMATION"
+    | "MY_RIDES_LIST"
+    | "COLLEAGUE_RIDES"
+    | "ESG_REPORT"
+    | "SAFETY_TERMS_REQUIRED"
+    | "EMERGENCY_ALERT";
   data: any;
 }
 
@@ -44,9 +58,11 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   date: null,
   time: null,
   seats: null,
+  targetColleagueName: null,
   selectedRideId: null,
   pendingConfirmation: null,
   confirmationData: null,
+  history: []
 };
 
 // Helper: Calculate deterministic route & schedule Match Score % (0-100%)
@@ -77,49 +93,67 @@ export const calculateRideMatchScore = (
   return Math.min(98, score);
 };
 
-// Slot Extraction Engine
-export const extractMiloSlots = (query: string, currentState: MiloSessionState): MiloSessionState => {
+// Slot Extraction Engine & Intent Classifier
+export const extractMiloSlots = (
+  query: string,
+  currentState: MiloSessionState,
+  employees: Employee[]
+): MiloSessionState => {
   const q = query.toLowerCase();
-  const newState = { ...currentState };
+  const newState = { ...currentState, history: [...(currentState.history || []), query] };
 
-  // Detect Intent
-  if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride")) {
+  // 1. Detect Intent
+  if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
     newState.intent = "FIND_RIDE";
-  } else if (q.includes("offer") || q.includes("driving") || q.includes("publish") || q.includes("give a ride") || q.includes("post a ride")) {
+  } else if (q.includes("offer") || q.includes("driving") || q.includes("publish") || q.includes("give a ride") || q.includes("post a ride") || q.includes("i am driving") || q.includes("offering")) {
     newState.intent = "OFFER_RIDE";
   } else if (q.includes("my ride") || q.includes("my rides") || q.includes("upcoming") || q.includes("my schedule") || q.includes("my bookings") || q.includes("my trips") || q.includes("today's rides") || q.includes("tomorrow's rides") || q.includes("active rides")) {
     newState.intent = "MY_RIDES";
+  } else if (q.includes("esg") || q.includes("co2") || q.includes("carbon") || q.includes("trees") || q.includes("credits") || q.includes("rank") || q.includes("leaderboard") || q.includes("impact") || q.includes("my score")) {
+    newState.intent = "ESG_IMPACT";
   } else if (q.includes("history") || q.includes("previous") || q.includes("past rides")) {
     newState.intent = "HISTORY";
-  } else if (q.includes("cancel")) {
+  } else if (q.includes("cancel") || q.includes("withdraw")) {
     newState.intent = "CANCEL_RIDE";
   } else if (q.includes("edit") || q.includes("change") || q.includes("modify")) {
     newState.intent = "EDIT_RIDE";
-  } else if (q.includes("sos") || q.includes("emergency") || q.includes("help") || q.includes("police")) {
+  } else if (q.includes("sos") || q.includes("emergency") || q.includes("help") || q.includes("police") || q.includes("danger")) {
     newState.intent = "EMERGENCY";
-  } else if (q.includes("safety") || q.includes("terms") || q.includes("policy") || q.includes("liability")) {
+  } else if (q.includes("safety") || q.includes("terms") || q.includes("policy") || q.includes("liability") || q.includes("pin")) {
     newState.intent = "SAFETY_FAQ";
+  } else if (q.includes("hi") || q.includes("hello") || q.includes("hey") || q.includes("good morning") || q.includes("good evening") || q.includes("who are you") || q.includes("how are you") || q.includes("thanks") || q.includes("thank you")) {
+    newState.intent = "GREETING";
   }
 
-  // Extract Origin & Destination patterns (e.g. "from Bopal to GIFT City")
+  // 2. Colleague Name Matching (e.g. "Is Rahul driving?", "Rides with Priya")
+  for (const emp of employees) {
+    const firstName = emp.name.split(" ")[0].toLowerCase();
+    if (q.includes(firstName) || q.includes(emp.name.toLowerCase())) {
+      newState.targetColleagueName = emp.name;
+      if (newState.intent !== "ESG_IMPACT" && newState.intent !== "EMERGENCY") {
+        newState.intent = "COLLEAGUE_SEARCH";
+      }
+      break;
+    }
+  }
+
+  // 3. Extract Origin & Destination patterns (e.g. "from Bopal to GIFT City")
   const fromToMatch = q.match(/from\s+([a-z0-9\s]+?)\s+to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
   if (fromToMatch) {
     newState.origin = fromToMatch[1].trim();
     newState.destination = fromToMatch[2].trim();
   } else {
-    // Check "to GIFT City"
     const toMatch = q.match(/to\s+([a-z0-9\s]+?)(?=\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
     if (toMatch && !newState.destination) {
       newState.destination = toMatch[1].trim();
     }
-    // Check "from Bopal"
     const fromMatch = q.match(/from\s+([a-z0-9\s]+?)(?=\s+to|\s+tomorrow|\s+today|\s+at|\s+around|$)/i);
     if (fromMatch && !newState.origin) {
       newState.origin = fromMatch[1].trim();
     }
   }
 
-  // Extract Time (e.g. "8:30", "8:00", "8 am", "6 pm")
+  // 4. Extract Departure/Travel Time (e.g. "8:30", "8:00", "8 am", "6 pm")
   const timeMatch = q.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
   if (timeMatch && !timeMatch[0].includes("202")) {
     let t = timeMatch[0].toUpperCase().trim();
@@ -129,7 +163,7 @@ export const extractMiloSlots = (query: string, currentState: MiloSessionState):
     newState.time = t;
   }
 
-  // Extract Date
+  // 5. Extract Date
   if (q.includes("tomorrow")) {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -138,7 +172,7 @@ export const extractMiloSlots = (query: string, currentState: MiloSessionState):
     newState.date = new Date().toISOString().split("T")[0];
   }
 
-  // Extract Seats (e.g. "2 seats", "two seats", "1 seat")
+  // 6. Extract Seats (e.g. "2 seats", "1 seat")
   if (q.includes("2 seats") || q.includes("two seats")) newState.seats = 2;
   else if (q.includes("3 seats") || q.includes("three seats")) newState.seats = 3;
   else if (q.includes("1 seat") || q.includes("one seat")) newState.seats = 1;
@@ -146,7 +180,7 @@ export const extractMiloSlots = (query: string, currentState: MiloSessionState):
   return newState;
 };
 
-// Main Conversational Logic Processor
+// Main Conversational Engine Logic
 export const runMiloConversationalEngine = (
   userText: string,
   sessionState: MiloSessionState,
@@ -156,22 +190,96 @@ export const runMiloConversationalEngine = (
   employees: Employee[],
   hasAcceptedTerms: boolean
 ): MiloEngineResult => {
-  const updatedState = extractMiloSlots(userText, sessionState);
+  const updatedState = extractMiloSlots(userText, sessionState, employees);
   const q = userText.toLowerCase().trim();
 
-  // Safety Boundary Guardrail: Commercial terms check
+  // Commercial Term Safety Boundary
   if (q.includes("cab") || q.includes("taxi") || q.includes("fare") || q.includes("hire driver") || q.includes("payout")) {
     return {
-      text: "🤖 **MILO Safety Notice:** EcoRide is an employee-to-employee voluntary carpooling facility for corporate sustainability. We do not provide commercial taxi, cab, or fare-based transit services.",
+      text: "🤖 **MILO Safety Notice:** EcoRide is a voluntary employee-to-employee carpooling facility for corporate sustainability. We do not provide commercial taxi, cab, or fare-based transit services.",
       updatedState,
       suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "🛡️ Safety Policy"]
     };
   }
 
-  // 1. Emergency SOS Intent
+  // 1. GREETINGS & PLEASANTRIES
+  if (updatedState.intent === "GREETING") {
+    if (q.includes("thanks") || q.includes("thank you")) {
+      return {
+        text: `🤖 You're very welcome, **${currentUser.name}**! Happy green commuting! 🌱`,
+        updatedState,
+        suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "📅 My Rides"]
+      };
+    }
+    if (q.includes("how are you")) {
+      return {
+        text: `🤖 I'm doing great and ready to optimize your corporate commutes, **${currentUser.name}**! How can I help you today?`,
+        updatedState,
+        suggestedPrompts: ["Find me a ride to GIFT City", "I am driving to Office", "Show my ESG impact"]
+      };
+    }
+    if (q.includes("who are you") || q.includes("what can you do")) {
+      return {
+        text: `🤖 I'm **MILO** (Mobility Intelligence & Logistics Optimizer), your smart EcoRide companion!\n\nI can:\n• Find & match co-commuters for your route\n• Offer & publish ride schedules\n• Track your ESG credits & carbon savings\n• Verify 4-digit boarding PINs & emergency SOS`,
+        updatedState,
+        suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "🌿 Show my ESG score", "📅 My Rides"]
+      };
+    }
+    return {
+      text: `🤖 Hi **${currentUser.name}**! 👋 Tell me where you'd like to travel or if you're offering a ride today!`,
+      updatedState,
+      suggestedPrompts: ["Find me a ride to GIFT City tomorrow at 8:30", "I am driving from Bopal at 8 AM", "Show my rides"]
+    };
+  }
+
+  // 2. ESG & CARBON IMPACT INTENT
+  if (updatedState.intent === "ESG_IMPACT") {
+    const co2Saved = currentUser.carbonSaved || 14.2;
+    const credits = currentUser.esgScore || 120;
+    const trees = Math.max(1, Math.round(co2Saved / 2.5));
+    const rank = currentUser.rank || 4;
+
+    return {
+      text: `🌿 **Your Sustainability Audit Report:**\n\n• **CO2 Offset**: **${co2Saved} kg**\n• **ESG Credits**: **${credits} pts**\n• **Trees Planted Equivalent**: **${trees} 🌲**\n• **Department Rank**: **#${rank}**\n\nEvery shared ride directly reduces scope-3 commuter emissions!`,
+      updatedState,
+      actionCard: {
+        type: "ESG_REPORT",
+        data: { co2Saved, credits, trees, rank, name: currentUser.name }
+      },
+      suggestedPrompts: ["🚗 Find a Ride", "➕ Offer a Ride", "📅 My Rides"]
+    };
+  }
+
+  // 3. COLLEAGUE SPECIFIC RIDE SEARCH INTENT
+  if (updatedState.intent === "COLLEAGUE_SEARCH" && updatedState.targetColleagueName) {
+    const nameToMatch = updatedState.targetColleagueName.toLowerCase();
+    const colleagueRides = rides.filter(
+      r => r.hostName.toLowerCase().includes(nameToMatch) && r.status === "Published" && r.seatsAvailable > 0
+    );
+
+    if (colleagueRides.length > 0) {
+      return {
+        text: `🤖 I found **${colleagueRides.length} active ride(s)** hosted by **${updatedState.targetColleagueName}**:`,
+        updatedState,
+        actionCard: {
+          type: "COLLEAGUE_RIDES",
+          data: { colleagueName: updatedState.targetColleagueName, rides: colleagueRides }
+        },
+        suggestedPrompts: [`Join ${updatedState.targetColleagueName}'s ride`, "🚗 Find another Ride"]
+      };
+    } else {
+      return {
+        text: `🤖 **${updatedState.targetColleagueName}** does not have any active published rides at the moment.\n\nWould you like me to post a pickup request so they get notified when they post a ride?`,
+        updatedState,
+        suggestedPrompts: ["Post pickup request", "🚗 Search all rides", "➕ Offer a Ride"]
+      };
+    }
+  }
+
+  // 4. EMERGENCY SOS INTENT
   if (updatedState.intent === "EMERGENCY") {
     return {
-      text: "🚨 **EMERGENCY ASSISTANCE PROTOCOL**\n\nIf you are in immediate physical danger, please contact local emergency services (112 / Police) immediately.\n\nFor active ride security, click below to trigger instant SOS alert to corporate security and emergency contacts.",
+      text: "🚨 **EMERGENCY ASSISTANCE PROTOCOL**\n\nIf you are in immediate physical danger, please contact local emergency services (112 / Police) immediately.\n\nFor active ride security, click below to trigger instant SOS alert to corporate security.",
       updatedState,
       actionCard: {
         type: "EMERGENCY_ALERT",
@@ -181,10 +289,10 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 2. Safety & Legal Terms FAQ Intent
+  // 5. SAFETY & LEGAL TERMS FAQ INTENT
   if (updatedState.intent === "SAFETY_FAQ") {
     return {
-      text: "🛡️ **Safety & Liability Terms Summary:**\n\n• **Employee Ride Sharing**: Rides are voluntary co-commutes between verified corporate employees.\n• **Non-Employer Transport**: The Employer does not provide transportation or guarantee routes.\n• **4-Digit Boarding PIN**: Boarding PIN required before departure.\n• **Live SOS & GPS**: Real-time location sharing enabled.",
+      text: "🛡️ **Safety & Liability Terms Summary:**\n\n• **Employee Carpooling**: Voluntary co-commutes between verified corporate employees.\n• **4-Digit Boarding PIN**: Verified before departure.\n• **Live SOS & GPS**: Real-time location sharing enabled.",
       updatedState,
       actionCard: {
         type: "SAFETY_TERMS_REQUIRED",
@@ -194,9 +302,8 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 3. FIND_RIDE Intent Processing
+  // 6. FIND_RIDE INTENT
   if (updatedState.intent === "FIND_RIDE") {
-    // Check missing slots (Ask ONE question at a time)
     if (!updatedState.destination) {
       return {
         text: "🤖 Sure! Where are you traveling to? *(e.g. GIFT City, Manyata Tech Park, Whitefield)*",
@@ -221,7 +328,6 @@ export const runMiloConversationalEngine = (
       };
     }
 
-    // All slots ready -> Perform Deterministic Matching Search over real rides
     const availableRides = rides.filter(
       r => r.hostId !== currentUser.id && r.status === "Published" && r.seatsAvailable > 0
     );
@@ -233,10 +339,8 @@ export const runMiloConversationalEngine = (
 
     if (matchesWithScore.length > 0) {
       const topMatches = matchesWithScore.slice(0, 3);
-      const topScore = topMatches[0].score;
-
       return {
-        text: `🤖 Got it! I'm looking for shared rides from **${updatedState.origin} → ${updatedState.destination}** ${updatedState.date ? "tomorrow" : ""} around ${updatedState.time || "8:30 AM"}.\n\nI found **${matchesWithScore.length} matching rides**. Here are the best matches:`,
+        text: `🤖 Found **${matchesWithScore.length} matching ride(s)** from **${updatedState.origin} → ${updatedState.destination}** around ${updatedState.time || "8:30 AM"}:`,
         updatedState,
         actionCard: {
           type: "RIDE_MATCHES",
@@ -245,9 +349,8 @@ export const runMiloConversationalEngine = (
         suggestedPrompts: ["🚗 View Top Match", "➕ Offer my own Ride", "📅 My Rides"]
       };
     } else {
-      // Alternative Suggestion (No exact match)
       return {
-        text: `🤖 I couldn't find an exact published ride from **${updatedState.origin} → ${updatedState.destination}** right at that time.\n\nWould you like me to **post a colleague pickup request** so nearby drivers get notified?`,
+        text: `🤖 I couldn't find an exact published ride from **${updatedState.origin} → ${updatedState.destination}** at that time.\n\nWould you like me to post a **pickup request** so nearby colleague drivers get notified?`,
         updatedState,
         suggestedPrompts: [
           `Post pickup request for ${updatedState.time || "8:30 AM"}`,
@@ -258,7 +361,7 @@ export const runMiloConversationalEngine = (
     }
   }
 
-  // 4. OFFER_RIDE Intent Processing
+  // 7. OFFER_RIDE INTENT
   if (updatedState.intent === "OFFER_RIDE") {
     if (!updatedState.destination) {
       return {
@@ -284,7 +387,6 @@ export const runMiloConversationalEngine = (
       };
     }
 
-    // Confirmation screen before backend execution
     const draftRide = {
       origin: updatedState.origin,
       destination: updatedState.destination,
@@ -307,32 +409,26 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 5. MY_RIDES Intent Processing
+  // 8. MY_RIDES INTENT
   if (updatedState.intent === "MY_RIDES") {
-    const nowMs = Date.now() - 2 * 3600 * 1000; // Allow 2h buffer after departure time
+    const nowMs = Date.now() - 2 * 3600 * 1000;
 
-    // Filter active rides (where user is Host or Passenger) and departure time is in future/active
     const myRidesList = rides.filter(r => {
       const isUserInvolved = r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id);
       const isActiveStatus = r.status === "Published" || r.status === "Created" || r.status === "Started";
       const rideMs = parseRideDateTimeToMs(r.rideDate, r.departureTime);
       return isUserInvolved && isActiveStatus && (rideMs === 0 || rideMs >= nowMs);
     }).sort((a, b) => {
-      const timeA = parseRideDateTimeToMs(a.rideDate, a.departureTime);
-      const timeB = parseRideDateTimeToMs(b.rideDate, b.departureTime);
-      return timeA - timeB; // Earliest upcoming ride first
+      return parseRideDateTimeToMs(a.rideDate, a.departureTime) - parseRideDateTimeToMs(b.rideDate, b.departureTime);
     });
 
-    // Filter ONLY pending pickup requests (exclude matched/rejected/expired/cancelled requests)
     const myRequestsList = commuteRequests.filter(cr => {
       const isRequester = cr.requesterId === currentUser.id;
       const isPending = cr.status === "Pending";
       const reqMs = parseRideDateTimeToMs(cr.rideDate, cr.desiredTime);
       return isRequester && isPending && (reqMs === 0 || reqMs >= nowMs);
     }).sort((a, b) => {
-      const timeA = parseRideDateTimeToMs(a.rideDate, a.desiredTime);
-      const timeB = parseRideDateTimeToMs(b.rideDate, b.desiredTime);
-      return timeA - timeB; // Earliest upcoming request first
+      return parseRideDateTimeToMs(a.rideDate, a.desiredTime) - parseRideDateTimeToMs(b.rideDate, b.desiredTime);
     });
 
     const totalUpcoming = myRidesList.length + myRequestsList.length;
@@ -356,10 +452,10 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // 6. CANCEL_RIDE Intent Processing
+  // 9. CANCEL_RIDE INTENT
   if (updatedState.intent === "CANCEL_RIDE") {
     const activeRide = rides.find(
-      r => (r.hostId === currentUser.id || r.passengers.includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
+      r => (r.hostId === currentUser.id || (r.passengers || []).includes(currentUser.id)) && r.status !== "Cancelled" && r.status !== "Completed"
     );
 
     if (!activeRide) {
@@ -384,15 +480,15 @@ export const runMiloConversationalEngine = (
     };
   }
 
-  // Default Greeting / Conversational Fallback
+  // Default Warm Conversational Greeting
   return {
     text: `🤖 Hi **${currentUser.name}**! I'm **MILO** (Mobility Intelligence & Logistics Optimizer).\n\nTell me where you're going and when you'd like to travel. I'll find the best matching rides for you!`,
     updatedState,
     suggestedPrompts: [
       "Find me a ride to GIFT City tomorrow at 8:30",
       "I am driving from Bopal to GIFT City at 8 AM",
-      "Show my rides",
-      "🛡️ Safety & Policy FAQs"
+      "Show my ESG impact 🌿",
+      "Show my rides 📅"
     ]
   };
 };

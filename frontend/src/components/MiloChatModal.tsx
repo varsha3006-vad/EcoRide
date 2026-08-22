@@ -517,6 +517,77 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
                         </div>
                       )}
 
+                      {/* ESG REPORT CARD */}
+                      {msg.actionCard.type === "ESG_REPORT" && (
+                        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/80 border-2 border-emerald-500/50 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-2xl">
+                          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <span className="font-extrabold text-emerald-400 text-xs flex items-center gap-1.5">
+                              🌿 Sustainability &amp; Carbon Audit Report
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/50">
+                              Rank #{msg.actionCard.data.rank}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                              <p className="text-[10px] text-slate-400 font-bold uppercase">CO2 Offset</p>
+                              <p className="text-sm font-extrabold text-emerald-400 mt-0.5">{msg.actionCard.data.co2Saved} kg</p>
+                            </div>
+                            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                              <p className="text-[10px] text-slate-400 font-bold uppercase">ESG Credits</p>
+                              <p className="text-sm font-extrabold text-cyan-400 mt-0.5">{msg.actionCard.data.credits} pts</p>
+                            </div>
+                            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                              <p className="text-[10px] text-slate-400 font-bold uppercase">Trees Saved</p>
+                              <p className="text-sm font-extrabold text-amber-400 mt-0.5">{msg.actionCard.data.trees} 🌲</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* COLLEAGUE RIDES CARD */}
+                      {msg.actionCard.type === "COLLEAGUE_RIDES" && (
+                        <div className="space-y-3">
+                          {(msg.actionCard.data.rides || []).map((colleagueRide: Ride) => (
+                            <div
+                              key={colleagueRide.id}
+                              className="bg-slate-950/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl"
+                            >
+                              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-lg">{colleagueRide.hostAvatar || "🚗"}</span>
+                                  <div>
+                                    <p className="font-extrabold text-white text-xs sm:text-sm">{colleagueRide.hostName}</p>
+                                    <p className="text-[10px] text-slate-400">{colleagueRide.hostDept || "Corporate Colleague"}</p>
+                                  </div>
+                                </div>
+                                <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                                  🚘 {colleagueRide.vehicleType}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                                <div><span className="text-slate-500 font-bold">Route:</span> {colleagueRide.pickup} → {colleagueRide.destination}</div>
+                                <div><span className="text-slate-500 font-bold">Departure:</span> {colleagueRide.departureTime} ({colleagueRide.rideDate || "Today"})</div>
+                                <div><span className="text-slate-500 font-bold">Pickup Point:</span> {colleagueRide.pickup}</div>
+                                <div><span className="text-slate-500 font-bold">Seats Free:</span> {colleagueRide.seatsAvailable}</div>
+                              </div>
+
+                              <div className="flex items-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleJoinRideAction(colleagueRide)}
+                                  className="flex-1 py-2 bg-gradient-to-r from-brand-green-600 to-emerald-600 hover:from-brand-green-500 hover:to-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer active:scale-95"
+                                >
+                                  Join Ride
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {msg.actionCard.type === "OFFER_CONFIRMATION" && (
                         <div className="bg-slate-950/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3 text-xs text-slate-200 shadow-xl">
                           <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs border-b border-slate-800 pb-2">
