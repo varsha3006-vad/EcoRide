@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useAppState, Ride, CommuteRequest, getDeterministicBoardingPin } from "@/context/StateContext";
 import {
   runMiloConversationalEngine,
+  extractMiloSlots,
   INITIAL_MILO_SESSION,
   MiloSessionState,
   MiloActionCardData,
@@ -198,17 +199,32 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
     setIsTyping(true);
 
     setTimeout(async () => {
-      // Check if custom location resolution & confirmation loop is needed
-      const needsDestination = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE" || sessionState.intent === "REQUEST_RIDE") && !sessionState.destination && !sessionState.pendingLocationConfirmation;
-      const needsOrigin = (sessionState.intent === "FIND_RIDE" || sessionState.intent === "OFFER_RIDE" || sessionState.intent === "REQUEST_RIDE") && sessionState.destination && !sessionState.origin && !sessionState.pendingLocationConfirmation;
+      // Check if custom location resolution & confirmation loop is needed (universal support in normal chat)
+      const inferredSlots = extractMiloSlots(query, sessionState, currentUser);
+      const activeIntent = sessionState.intent || inferredSlots.intent || (sessionState.destination ? "FIND_RIDE" : null);
 
       const qLower = query.toLowerCase().trim();
       const isYesNoAnswer = qLower.includes("yes") || qLower.includes("no") || qLower.includes("correct") || qLower.includes("confirm");
       const isTriggerCommand = qLower.includes("find a ride") || qLower.includes("offer a ride") || qLower.includes("request a ride") || qLower.includes("find ride") || qLower.includes("search ride");
       const isConversational = isConversationalOrCommandPhrase(query);
 
+      const needsDestination = (!sessionState.destination && !sessionState.pendingLocationConfirmation) &&
+        (activeIntent === "FIND_RIDE" || activeIntent === "OFFER_RIDE" || activeIntent === "REQUEST_RIDE" || activeIntent === null);
+
+      const needsOrigin = (activeIntent === "FIND_RIDE" || activeIntent === "OFFER_RIDE" || activeIntent === "REQUEST_RIDE") &&
+        sessionState.destination && !sessionState.origin && !sessionState.pendingLocationConfirmation;
+
       if ((needsDestination || needsOrigin) && !isYesNoAnswer && !isTriggerCommand && !isConversational) {
-        const rawPlace = query.replace(/^to\s+/i, "").replace(/^from\s+/i, "").replace(/^driving to\s+/i, "").trim();
+        const rawPlace = query
+          .replace(/^to\s+/i, "")
+          .replace(/^from\s+/i, "")
+          .replace(/^going to\s+/i, "")
+          .replace(/^traveling to\s+/i, "")
+          .replace(/^driving to\s+/i, "")
+          .replace(/^destination\s+/i, "")
+          .replace(/^pickup\s+/i, "")
+          .trim();
+
         const frequentLocations = getUserFrequentLocations(currentUser, rides, commuteRequests).map(l => l.toLowerCase());
         const isFrequent = frequentLocations.some(fl => rawPlace.toLowerCase().includes(fl) || fl.includes(rawPlace.toLowerCase()));
 
@@ -219,6 +235,7 @@ export const MiloChatModal: React.FC<MiloChatModalProps> = ({ isOpen, onClose, o
           if (res && res.resolvedAddress) {
             const updatedStateWithLoc: MiloSessionState = {
               ...sessionState,
+              intent: activeIntent || "FIND_RIDE",
               pendingLocationConfirmation: {
                 rawInput: rawPlace,
                 resolvedAddress: res.resolvedAddress,

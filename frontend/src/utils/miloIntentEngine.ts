@@ -417,6 +417,9 @@ export const runMiloConversationalEngine = (
       } else {
         updatedState.origin = pending.resolvedAddress;
       }
+      if (!updatedState.intent) {
+        updatedState.intent = "FIND_RIDE";
+      }
       updatedState.pendingLocationConfirmation = null;
     } else if (q.includes("no") || q.includes("wrong") || q.includes("change") || q.includes("re-enter") || q.includes("different") || q.includes("cancel")) {
       updatedState.pendingLocationConfirmation = null;
