@@ -85,7 +85,7 @@ export const INITIAL_MILO_SESSION: MiloSessionState = {
   history: []
 };
 
-// Conversational Phrase & Command Guard with Strict Word-Boundaries
+// Conversational Phrase & Command Guard with Strict Word-Boundaries and Flexible Intent Regexes
 export const isConversationalOrCommandPhrase = (query: string): boolean => {
   const q = query.toLowerCase().trim();
 
@@ -111,8 +111,14 @@ export const isConversationalOrCommandPhrase = (query: string): boolean => {
     return true;
   }
 
-  // Intent Trigger Buttons
-  if (/\b(find a ride|offer a ride|request a ride|find ride|offer ride|search ride|edit time|edit vehicle|edit pickup)\b/i.test(q)) {
+  // Intent Trigger Buttons & Action Pills (Flexible Regex Matching)
+  if (
+    /\b(offer|publish|post)\b.*\b(ride|driving)\b/i.test(q) ||
+    /\b(find|search|join|catch)\b.*\b(ride|trips?)\b/i.test(q) ||
+    /\b(request|need|post)\b.*\b(pickup|commute request|ride request)\b/i.test(q) ||
+    /\b(edit time|edit vehicle|edit pickup|vehicle)\b/i.test(q) ||
+    q.includes("offer my ride") || q.includes("offer a ride") || q.includes("find a ride") || q.includes("request a ride")
+  ) {
     return true;
   }
 
@@ -229,22 +235,10 @@ export const extractMiloSlots = (
     return newState;
   }
 
-  // Explicit Clean Session Reset Triggers
-  const isFindRideTrigger = q === "find a ride" || q === "🚗 find a ride" || q === "find ride" || q === "search ride" || q === "🚗 find another ride";
-  const isOfferRideTrigger = q === "offer a ride" || q === "➕ offer a ride" || q === "offer ride" || q === "post a ride" || q === "➕ offer my own ride";
-  const isRequestRideTrigger = q === "request a ride" || q === "post pickup request" || q === "need a pickup" || q === "ride request";
-
-  if (isFindRideTrigger) {
-    newState.intent = "FIND_RIDE";
-    newState.destination = null;
-    newState.origin = null;
-    newState.time = null;
-    newState.date = null;
-    newState.flowStep = null;
-    newState.pendingLocationConfirmation = null;
-    newState.pendingTimeConfirmation = null;
-    return newState;
-  }
+  // Explicit Clean Session Reset Triggers (Flexible Pattern Regex Matching)
+  const isFindRideTrigger = /\b(find|search|join|catch)\b.*\b(ride|trips?)\b/i.test(q) || q.includes("find a ride") || q.includes("find ride");
+  const isOfferRideTrigger = /\b(offer|publish|post)\b.*\b(ride|driving)\b/i.test(q) || q.includes("offer a ride") || q.includes("offer my ride");
+  const isRequestRideTrigger = /\b(request|need|post)\b.*\b(pickup|commute request|ride request)\b/i.test(q) || q.includes("request a ride");
 
   if (isOfferRideTrigger) {
     newState.intent = "OFFER_RIDE";
@@ -254,6 +248,20 @@ export const extractMiloSlots = (
     newState.date = null;
     newState.seats = null;
     newState.selectedVehicle = null;
+    newState.flowStep = null;
+    newState.pendingConfirmation = null;
+    newState.confirmationData = null;
+    newState.pendingLocationConfirmation = null;
+    newState.pendingTimeConfirmation = null;
+    return newState;
+  }
+
+  if (isFindRideTrigger) {
+    newState.intent = "FIND_RIDE";
+    newState.destination = null;
+    newState.origin = null;
+    newState.time = null;
+    newState.date = null;
     newState.flowStep = null;
     newState.pendingLocationConfirmation = null;
     newState.pendingTimeConfirmation = null;
@@ -268,17 +276,19 @@ export const extractMiloSlots = (
     newState.date = null;
     newState.seats = null;
     newState.flowStep = null;
+    newState.pendingConfirmation = null;
+    newState.confirmationData = null;
     newState.pendingLocationConfirmation = null;
     newState.pendingTimeConfirmation = null;
     return newState;
   }
 
   // 1. Detect Intent (Strict Word Boundaries)
-  if (q.includes("request a ride") || q.includes("post pickup request") || q.includes("post a request") || q.includes("need a pickup") || q.includes("ride request") || q.includes("post request")) {
+  if (isRequestRideTrigger) {
     newState.intent = "REQUEST_RIDE";
-  } else if (q.includes("find") || q.includes("need a ride") || q.includes("search") || q.includes("join") || q.includes("catch a ride") || q.includes("going to") || q.includes("travel to")) {
+  } else if (isFindRideTrigger) {
     newState.intent = "FIND_RIDE";
-  } else if (q.includes("offer") || q.includes("driving") || q.includes("publish") || q.includes("give a ride") || q.includes("post a ride") || q.includes("i am driving") || q.includes("offering")) {
+  } else if (isOfferRideTrigger) {
     newState.intent = "OFFER_RIDE";
   } else if (q.includes("my ride") || q.includes("my rides") || q.includes("upcoming") || q.includes("my schedule") || q.includes("my bookings") || q.includes("my trips") || q.includes("today's rides") || q.includes("tomorrow's rides") || q.includes("active rides")) {
     newState.intent = "MY_RIDES";
