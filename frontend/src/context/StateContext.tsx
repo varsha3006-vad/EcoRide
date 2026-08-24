@@ -841,6 +841,72 @@ const INITIAL_EMPLOYEES: Employee[] = [
     rank: 3,
     badgeIds: [],
     gender: "Female"
+  },
+  {
+    id: "eeeee666-e666-e666-e666-eeeeeeeeeeee",
+    name: "Sharath",
+    email: "sharath@company.com",
+    avatar: "👨‍💼",
+    department: "Product Management",
+    designation: "Director of Product",
+    office: "Building B",
+    phone: "+919888877766",
+    vehicle: {
+      model: "Hyundai Ioniq 5",
+      type: "Electric",
+      capacity: 4,
+      plateNumber: "EV-882SH"
+    },
+    esgScore: 65,
+    carbonSaved: 42.0,
+    credits: 280,
+    rank: 6,
+    badgeIds: [],
+    gender: "Male"
+  },
+  {
+    id: "eeeee777-e777-e777-e777-eeeeeeeeeeee",
+    name: "Raghu",
+    email: "raghu@company.com",
+    avatar: "👨‍💻",
+    department: "Engineering",
+    designation: "VP of Engineering",
+    office: "Building A",
+    phone: "+919876543210",
+    vehicle: {
+      model: "Tata Nexon EV",
+      type: "Electric",
+      capacity: 4,
+      plateNumber: "EV-991RG"
+    },
+    esgScore: 70,
+    carbonSaved: 55.0,
+    credits: 350,
+    rank: 7,
+    badgeIds: [],
+    gender: "Male"
+  },
+  {
+    id: "eeeee888-e888-e888-e888-eeeeeeeeeeee",
+    name: "Ashu",
+    email: "ashu@company.com",
+    avatar: "👩‍🔬",
+    department: "Sustainability & ESG",
+    designation: "Chief Sustainability Officer",
+    office: "Building C",
+    phone: "+919988776655",
+    vehicle: {
+      model: "MG ZS EV",
+      type: "Electric",
+      capacity: 4,
+      plateNumber: "EV-404AS"
+    },
+    esgScore: 88,
+    carbonSaved: 84.0,
+    credits: 460,
+    rank: 8,
+    badgeIds: [],
+    gender: "Female"
   }
 ];
 

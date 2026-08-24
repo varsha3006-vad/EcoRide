@@ -232,6 +232,24 @@ export async function GET() {
         92, 95.50, 510, 5, '{}', 'Female', true, '2026-08-08T10:00:00Z'
       ),
       (
+        'eeeee666-e666-e666-e666-eeeeeeeeeeee', 'Sharath', 'sharath@company.com', '👨‍💼', 'Product Management', 'Director of Product', 'Building B', '+919888877766', 
+        '{"model": "Hyundai Ioniq 5", "type": "Electric", "capacity": 4, "plateNumber": "EV-882SH"}'::jsonb, 
+        '[{"model": "Hyundai Ioniq 5", "type": "Electric", "capacity": 4, "plateNumber": "EV-882SH"}]'::jsonb, 
+        65, 42.00, 280, 6, '{}', 'Male', true, '2026-08-08T10:00:00Z'
+      ),
+      (
+        'eeeee777-e777-e777-e777-eeeeeeeeeeee', 'Raghu', 'raghu@company.com', '👨‍💻', 'Engineering', 'VP of Engineering', 'Building A', '+919876543210', 
+        '{"model": "Tata Nexon EV", "type": "Electric", "capacity": 4, "plateNumber": "EV-991RG"}'::jsonb, 
+        '[{"model": "Tata Nexon EV", "type": "Electric", "capacity": 4, "plateNumber": "EV-991RG"}]'::jsonb, 
+        70, 55.00, 350, 7, '{}', 'Male', true, '2026-08-08T10:00:00Z'
+      ),
+      (
+        'eeeee888-e888-e888-e888-eeeeeeeeeeee', 'Ashu', 'ashu@company.com', '👩‍🔬', 'Sustainability & ESG', 'Chief Sustainability Officer', 'Building C', '+919988776655', 
+        '{"model": "MG ZS EV", "type": "Electric", "capacity": 4, "plateNumber": "EV-404AS"}'::jsonb, 
+        '[{"model": "MG ZS EV", "type": "Electric", "capacity": 4, "plateNumber": "EV-404AS"}]'::jsonb, 
+        88, 84.00, 460, 8, '{}', 'Female', true, '2026-08-08T10:00:00Z'
+      ),
+      (
         'e-alex', 'Alex', 'alex@company.com', '👨‍💻', 'Engineering', 'Principal Architect', 'Building B', '555-0600', 
         '{"model": "Tesla Model S", "type": "Electric", "capacity": 4, "plateNumber": "CA-770EV"}'::jsonb, 
         '[{"model": "Tesla Model S", "type": "Electric", "capacity": 4, "plateNumber": "CA-770EV"}]'::jsonb, 
