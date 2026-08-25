@@ -57,7 +57,11 @@ export default function ProfileModal({ onClose }: ProfileModalProps) {
   const [avatar, setAvatar] = useState(currentUser.avatar || "👨‍💻");
 
   // Multiple Vehicles list state
-  const [vehiclesList, setVehiclesList] = useState<any[]>(currentUser.vehicles || []);
+  const [vehiclesList, setVehiclesList] = useState<any[]>(
+    (currentUser.vehicles && currentUser.vehicles.length > 0)
+      ? currentUser.vehicles
+      : (currentUser.vehicle?.model ? [currentUser.vehicle] : [])
+  );
 
   // New Vehicle inputs form state
   const [newVModel, setNewVModel] = useState("");

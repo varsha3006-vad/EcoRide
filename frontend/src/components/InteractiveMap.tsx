@@ -37,9 +37,45 @@ export default function InteractiveMap({
   const [eta, setEta] = useState<number | null>(null);
   const [distanceStr, setDistanceStr] = useState<string>("Calculating...");
   const [traffic, setTraffic] = useState<"Low" | "Medium" | "High">("Low");
-  
+  const [showTrafficLayer, setShowTrafficLayer] = useState(true);
+  const [liveSpeedKmh, setLiveSpeedKmh] = useState<number | null>(null);
+  const [mapOrientationMode, setMapOrientationMode] = useState<"NORTH_UP" | "COURSE_UP">("NORTH_UP");
+  const [mapHeading, setMapHeading] = useState<number>(0);
+
   const mapRef = useRef<HTMLDivElement>(null);
   const googleMapInstanceRef = useRef<any>(null);
+  const trafficLayerRef = useRef<any>(null);
+
+  // Toggle Traffic Overlay Layer
+  const toggleTrafficLayer = () => {
+    if (trafficLayerRef.current) {
+      if (showTrafficLayer) {
+        trafficLayerRef.current.setMap(null);
+        setShowTrafficLayer(false);
+      } else {
+        if (googleMapInstanceRef.current) {
+          trafficLayerRef.current.setMap(googleMapInstanceRef.current);
+          setShowTrafficLayer(true);
+        }
+      }
+    }
+  };
+
+  // Toggle Map Orientation (North-Up vs Course-Up Direction of Travel)
+  const toggleMapOrientation = () => {
+    if (!googleMapInstanceRef.current) return;
+    const map = googleMapInstanceRef.current;
+    if (mapOrientationMode === "NORTH_UP") {
+      setMapOrientationMode("COURSE_UP");
+      const targetHeading = mapHeading || 45;
+      map.setHeading(targetHeading);
+      map.setTilt(45);
+    } else {
+      setMapOrientationMode("NORTH_UP");
+      map.setHeading(0);
+      map.setTilt(0);
+    }
+  };
 
   // Zoom to focused stop location (Level 19 close-up view)
   useEffect(() => {
@@ -206,6 +242,23 @@ export default function InteractiveMap({
       });
       googleMapInstanceRef.current = map;
 
+      // Instantiate Google Maps Traffic Layer for live traffic congestion overlay
+      try {
+        const trafficLayer = new google.maps.TrafficLayer();
+        trafficLayer.setMap(map);
+        trafficLayerRef.current = trafficLayer;
+      } catch (e) {
+        console.warn("Traffic layer creation warning:", e);
+      }
+
+      // Heading changed listener for dynamic map orientation
+      map.addListener("heading_changed", () => {
+        const h = map.getHeading();
+        if (typeof h === "number" && !isNaN(h)) {
+          setMapHeading(h);
+        }
+      });
+
       // Fade map in only after tiles are fully painted — eliminates the blank flash
       google.maps.event.addListenerOnce(map, 'tilesloaded', () => setMapReady(true));
 
@@ -358,19 +411,31 @@ export default function InteractiveMap({
     }
 
     new google.maps.DirectionsService().route({
-      origin: startLatLng, destination: endLatLng, waypoints: googleWaypoints, optimizeWaypoints: true, travelMode: google.maps.TravelMode.DRIVING
+      origin: startLatLng,
+      destination: endLatLng,
+      waypoints: googleWaypoints,
+      optimizeWaypoints: true,
+      travelMode: google.maps.TravelMode.DRIVING,
+      drivingOptions: {
+        departureTime: new Date(),
+        trafficModel: google.maps.TrafficModel.BEST_GUESS
+      }
     }, (result: any, status: any) => {
       if (status === google.maps.DirectionsStatus.OK && result.routes && result.routes[0]) {
         directionsRenderer.setDirections(result);
         setCoordinatesPath(result.routes[0].overview_path);
 
-        // Real-time distance and ETA extraction from Google Maps route legs
+        // Real-time distance and traffic-adjusted ETA extraction from Google Maps route legs
         let totalMeters = 0;
         let totalSeconds = 0;
+        let normalSeconds = 0;
         if (result.routes[0].legs) {
           result.routes[0].legs.forEach((leg: any) => {
             if (leg.distance?.value) totalMeters += leg.distance.value;
-            if (leg.duration?.value) totalSeconds += leg.duration.value;
+            const legTraffic = leg.duration_in_traffic?.value || leg.duration?.value || 0;
+            const legNormal = leg.duration?.value || 0;
+            totalSeconds += legTraffic;
+            normalSeconds += legNormal;
           });
         }
         if (totalMeters > 0) {
@@ -380,6 +445,18 @@ export default function InteractiveMap({
         if (totalSeconds > 0) {
           const calcEta = Math.round(totalSeconds / 60);
           setEta(calcEta);
+        }
+
+        // Live Traffic Congestion Status Assessment
+        if (normalSeconds > 0) {
+          const ratio = totalSeconds / normalSeconds;
+          if (ratio >= 1.2) {
+            setTraffic("High");
+          } else if (ratio >= 1.08) {
+            setTraffic("Medium");
+          } else {
+            setTraffic("Low");
+          }
         }
 
         placeStaticMarkers();
@@ -431,11 +508,22 @@ export default function InteractiveMap({
 
         const currentLatLng = new google.maps.LatLng(lat, lng);
 
+        // Extract real-time vehicle speed from hardware GPS sensors
+        const speedMps = position.coords.speed;
+        if (speedMps !== null && !isNaN(speedMps) && speedMps >= 0) {
+          setLiveSpeedKmh(Math.round(speedMps * 3.6));
+        }
+
         // Move car marker to actual live GPS position and rotate to heading
         if (carMarkerRef.current) {
           carMarkerRef.current.setPosition(currentLatLng);
           const heading = position.coords.heading;
           if (heading !== null && !isNaN(heading)) {
+            setMapHeading(heading);
+            if (mapOrientationMode === "COURSE_UP" && googleMapInstanceRef.current) {
+              googleMapInstanceRef.current.setHeading(heading);
+              googleMapInstanceRef.current.setTilt(45);
+            }
             const adjustedRotation = (heading + 90) % 360;
             const rotatedSvg = `data:image/svg+xml;utf8,` + encodeURIComponent(
               `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text transform="rotate(${adjustedRotation} 16 16)" x="16" y="18" font-size="22" text-anchor="middle" dominant-baseline="middle">${vehChar}</text></svg>`
@@ -806,6 +894,52 @@ export default function InteractiveMap({
           <Navigation className="h-3 w-3 text-sky-400" />
           <span className="truncate max-w-[120px]">Dest: {destination || "Office HQ"}</span>
         </div>
+      </div>
+
+      {/* Floating Top-Right Map Controls: Magnetic Compass Needle & Live Traffic Toggle */}
+      <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-20 items-end">
+        {/* Magnetic Compass Needle Button */}
+        <button
+          type="button"
+          onClick={toggleMapOrientation}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl shadow-xl border backdrop-blur-md text-[10px] font-black tracking-wider uppercase transition-all cursor-pointer ${
+            mapOrientationMode === "COURSE_UP"
+              ? "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-amber-500/10"
+              : "bg-slate-950/85 text-slate-300 border-slate-800 hover:text-white"
+          }`}
+          title="Click to toggle between North-Up (fixed North) and Course-Up (Direction of travel) map orientation"
+        >
+          <span
+            className="inline-block transition-transform duration-300 text-sm"
+            style={{ transform: `rotate(${-mapHeading}deg)` }}
+          >
+            🧭
+          </span>
+          <span>{mapOrientationMode === "COURSE_UP" ? "Course-Up" : "North-Up"}</span>
+        </button>
+
+        {/* Live Traffic Overlay Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleTrafficLayer}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl shadow-xl border backdrop-blur-md text-[10px] font-bold tracking-wider transition-all cursor-pointer ${
+            showTrafficLayer
+              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
+              : "bg-slate-950/85 text-slate-400 border-slate-800 hover:text-slate-200"
+          }`}
+          title="Toggle Real-Time Google Traffic Congestion Overlay"
+        >
+          <span>🚦</span>
+          <span>{showTrafficLayer ? "Traffic Live" : "Traffic Off"}</span>
+        </button>
+
+        {/* Real-Time Hardware Speedometer Badge (Driving mode) */}
+        {isDriving && (
+          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] font-black text-amber-400 font-mono shadow-md backdrop-blur-md animate-pulse">
+            <span>⚡</span>
+            <span>{liveSpeedKmh !== null ? `${liveSpeedKmh} km/h` : "0 km/h"}</span>
+          </div>
+        )}
       </div>
 
       {/* Floating Recenter Button on Left Side of Map */}

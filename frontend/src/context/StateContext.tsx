@@ -4001,6 +4001,7 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const merged = { ...emp, ...updatedDetails };
           if (updatedDetails.vehicles !== undefined) {
             const vehs = updatedDetails.vehicles || [];
+            merged.vehicles = vehs;
             merged.isHost = vehs.length > 0;
             merged.vehicle = vehs.length > 0 ? vehs[0] : null;
           } else {
