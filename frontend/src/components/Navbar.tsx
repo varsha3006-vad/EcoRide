@@ -142,7 +142,7 @@ export default function Navbar() {
         
         {/* Left: Brand Identity */}
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          {/* L&T Technology Services Logo (DISABLED FOR NOW)
+          {/* L&T Technology Services Logo */}
           <div className="flex items-center bg-white/75 dark:bg-white/90 p-1 sm:p-1.5 rounded-lg shadow-sm border border-slate-100 flex-shrink-0 max-w-[125px] sm:max-w-[180px] overflow-hidden">
             <img 
               src="/logo.png" 
@@ -151,7 +151,6 @@ export default function Navbar() {
             />
           </div>
           <div className="hidden sm:block h-6 w-[1px] bg-slate-200 dark:bg-slate-800 flex-shrink-0" />
-          */}
 
           {/* EcoRide Leaf Logo */}
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-green-600 to-brand-blue-500 shadow-md flex-shrink-0">

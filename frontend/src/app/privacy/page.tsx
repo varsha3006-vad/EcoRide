@@ -160,7 +160,7 @@ export default function PrivacyPage() {
           <div className="flex items-center justify-center gap-2 flex-wrap text-slate-400">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-slate-400 border border-slate-800">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>v1.3.1</span>
+              <span>v1.3.2</span>
               <span className="text-[9px] text-slate-500 font-normal">(Up to Date)</span>
             </div>
             <span>•</span>

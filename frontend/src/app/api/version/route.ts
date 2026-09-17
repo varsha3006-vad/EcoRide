@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 // Dynamic semver + short git commit hash from process.env
-const BASE_VERSION = pkg.version || "1.3.1";
+const BASE_VERSION = pkg.version || "1.3.2";
 const gitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 const shortSha = gitSha ? gitSha.substring(0, 5) : "";
 const BUILD_VERSION = gitSha || process.env.VERCEL_DEPLOYMENT_ID || `v${BASE_VERSION}-build-${Date.now()}`;
