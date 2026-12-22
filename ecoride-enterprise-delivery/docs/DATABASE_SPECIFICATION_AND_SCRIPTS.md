@@ -42,11 +42,11 @@ ecoride-enterprise-delivery/
 
 ## 3. Step-by-Step Script Execution Sequence
 
-Follow this exact order when provisioning a new EcoRide Enterprise environment:
+Follow this exact order when provisioning a new EcoRide Enterprise environment (do **not** use `/api/migrate` in production—it is disabled by default):
 
 ```mermaid
 flowchart LR
-    A[Step 1: Create Database] --> B[Step 2: schema.sql]
+    A[Step 1: Create Database] --> B[Step 2: schema.sql OR migrate.js]
     B --> C[Step 3: seed_admin.sql]
     C --> D[Step 4: Verify Deployment]
     D -.->|In case of rollback| E[rollback.sql]

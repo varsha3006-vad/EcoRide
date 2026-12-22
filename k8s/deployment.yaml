@@ -12,9 +12,11 @@ metadata:
 data:
   NODE_ENV: "production"
   PORT: "4000"
-  BACKEND_URL: "https://api.ecoride.company.com"
-  NEXT_PUBLIC_API_URL: "https://api.ecoride.company.com"
+  BACKEND_URL: "https://ecoride.company.com"
+  FRONTEND_URL: "https://ecoride.company.com"
+  NEXT_PUBLIC_API_URL: "https://ecoride.company.com/api/v1"
   REDIS_URL: "redis://ecoride-cache-service:6379"
+  DATABASE_SSL: "true"
 ---
 # 2. Redis Deployment & Service
 apiVersion: apps/v1
@@ -64,7 +66,9 @@ metadata:
   name: ecoride-backend
   namespace: ecoride
 spec:
-  replicas: 3 # Scaled for high availability
+  # Keep at 1 replica while RidesService uses in-memory storage;
+  # increase replicas only after switching RidesService to PostgreSQL + Redis Socket.IO adapter.
+  replicas: 1
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -194,6 +198,13 @@ spec:
   - host: ecoride.company.com
     http:
       paths:
+      - path: /api/v1
+        pathType: Prefix
+        backend:
+          service:
+            name: ecoride-backend-service
+            port:
+              number: 4000
       - path: /
         pathType: Prefix
         backend:
@@ -201,10 +212,3 @@ spec:
             name: ecoride-frontend-service
             port:
               number: 3000
-      - path: /api
-        pathType: Prefix
-        backend:
-          service:
-            name: ecoride-backend-service
-            port:
-              number: 4000

@@ -30,7 +30,7 @@ export class AzureAdStrategy extends PassportStrategy(OIDCStrategy, 'azure-ad') 
       clientID: process.env.AZURE_CLIENT_ID || 'unconfigured-azure-client-id',
       responseType: 'code id_token',
       responseMode: 'form_post',
-      redirectUrl: `${backendUrl}/auth/azure/callback`,
+      redirectUrl: `${backendUrl}/api/v1/auth/azure/callback`,
       allowHttpForRedirectUrl: process.env.NODE_ENV !== 'production',
       clientSecret: process.env.AZURE_CLIENT_SECRET || 'unconfigured-azure-client-secret',
       validateIssuer: true,
@@ -91,7 +91,7 @@ export class GoogleWorkspaceStrategy extends PassportStrategy(GoogleStrategy, 'g
     super({
       clientID: process.env.GOOGLE_CLIENT_ID || 'unconfigured-google-client-id',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'unconfigured-google-client-secret',
-      callbackURL: `${backendUrl}/auth/google/callback`,
+      callbackURL: `${backendUrl}/api/v1/auth/google/callback`,
       scope: ['email', 'profile'],
     });
   }

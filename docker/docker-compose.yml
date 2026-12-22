@@ -48,15 +48,18 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=4000
-      - DATABASE_URL=postgresql://postgres:ecoride_secure_password@db:5432/ecoride_enterprise?schema=public
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-ecoride_secure_password}@db:5432/${POSTGRES_DB:-ecoride_enterprise}?schema=public
+      - DATABASE_SSL=${DATABASE_SSL:-false}
       - REDIS_URL=redis://cache:6379
-      - JWT_SECRET=${JWT_SECRET}
-      - AZURE_TENANT_ID=your-azure-tenant-id
-      - AZURE_CLIENT_ID=your-azure-client-id
-      - AZURE_CLIENT_SECRET=your-azure-client-secret
-      - GOOGLE_CLIENT_ID=your-google-client-id
-      - GOOGLE_CLIENT_SECRET=your-google-client-secret
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in docker/.env}
+      - ALLOWED_ENTERPRISE_DOMAINS=${ALLOWED_ENTERPRISE_DOMAINS:-company.com,enterprise.org}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-}
+      - AZURE_CLIENT_SECRET=${AZURE_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - BACKEND_URL=http://localhost:4000
+      - FRONTEND_URL=http://localhost:3000
     depends_on:
       db:
         condition: service_healthy
@@ -74,7 +77,10 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://localhost:4000
+      - NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+      - NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
       - PORT=3000
     depends_on:
       - backend

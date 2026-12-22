@@ -1,32 +1,42 @@
 import { NextResponse } from "next/server";
 import { Client } from "pg";
 
-export async function GET() {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+/**
+ * Administrative database initialization endpoint.
+ * Disabled by default; requires ALLOW_API_MIGRATE="true" and a Bearer MIGRATION_ADMIN_SECRET.
+ * Production deployments should run database/schema.sql via psql or database/migrate.js instead.
+ */
+export async function POST(req: Request) {
+  if (process.env.ALLOW_API_MIGRATE !== "true") {
+    return NextResponse.json(
+      { error: "API migration endpoint is disabled. Run database/schema.sql via psql or migrate.js." },
+      { status: 403 }
+    );
+  }
+
+  const adminSecret = process.env.MIGRATION_ADMIN_SECRET;
+  const authHeader = req.headers.get("authorization") || "";
+  if (!adminSecret || authHeader !== `Bearer ${adminSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const postgresUrl = process.env.POSTGRES_URL;
   if (!postgresUrl) {
     return NextResponse.json({ error: "POSTGRES_URL environment variable is not configured" }, { status: 500 });
   }
 
+  const useSsl = postgresUrl.includes("sslmode=require") || process.env.DATABASE_SSL === "true";
   const client = new Client({
     connectionString: postgresUrl,
-    ssl: { rejectUnauthorized: false }
+    ssl: useSsl ? { rejectUnauthorized: true } : undefined
   });
 
   try {
     await client.connect();
 
     const ddl = `
-      -- Drop existing tables to ensure clean rebuild with new employee schema
-      DROP TABLE IF EXISTS ecoride_announcements CASCADE;
-      DROP TABLE IF EXISTS ecoride_audit_logs CASCADE;
-      DROP TABLE IF EXISTS ecoride_messages CASCADE;
-      DROP TABLE IF EXISTS ecoride_requests CASCADE;
-      DROP TABLE IF EXISTS ecoride_rides CASCADE;
-      DROP TABLE IF EXISTS ecoride_employees CASCADE;
-
-      -- 1. Employees Table
-      CREATE TABLE ecoride_employees (
+      -- 1. Employees Table (non-destructive idempotent creation)
+      CREATE TABLE IF NOT EXISTS ecoride_employees (
         "id" TEXT PRIMARY KEY,
         "name" TEXT NOT NULL,
         "email" TEXT UNIQUE NOT NULL,
@@ -49,7 +59,7 @@ export async function GET() {
       );
 
       -- 2. Rides Table
-      CREATE TABLE ecoride_rides (
+      CREATE TABLE IF NOT EXISTS ecoride_rides (
         "id" TEXT PRIMARY KEY,
         "hostId" TEXT NOT NULL REFERENCES ecoride_employees("id") ON DELETE CASCADE,
         "hostName" TEXT NOT NULL,
@@ -85,7 +95,7 @@ export async function GET() {
       );
 
       -- 3. Ride Requests Table
-      CREATE TABLE ecoride_requests (
+      CREATE TABLE IF NOT EXISTS ecoride_requests (
         "id" TEXT PRIMARY KEY,
         "rideId" TEXT NOT NULL REFERENCES ecoride_rides("id") ON DELETE CASCADE,
         "requesterId" TEXT NOT NULL REFERENCES ecoride_employees("id") ON DELETE CASCADE,
@@ -106,7 +116,7 @@ export async function GET() {
       );
 
       -- 4. Messages Table
-      CREATE TABLE ecoride_messages (
+      CREATE TABLE IF NOT EXISTS ecoride_messages (
         "id" TEXT PRIMARY KEY,
         "rideId" TEXT NOT NULL REFERENCES ecoride_rides("id") ON DELETE CASCADE,
         "senderId" TEXT NOT NULL REFERENCES ecoride_employees("id") ON DELETE CASCADE,
@@ -117,7 +127,7 @@ export async function GET() {
       );
 
       -- 5. Audit Logs Table
-      CREATE TABLE ecoride_audit_logs (
+      CREATE TABLE IF NOT EXISTS ecoride_audit_logs (
         "id" TEXT PRIMARY KEY,
         "eventType" TEXT NOT NULL,
         "severity" TEXT NOT NULL,
@@ -126,7 +136,7 @@ export async function GET() {
       );
 
       -- 6. Announcements Table
-      CREATE TABLE ecoride_announcements (
+      CREATE TABLE IF NOT EXISTS ecoride_announcements (
         "id" TEXT PRIMARY KEY,
         "title" TEXT NOT NULL,
         "message" TEXT NOT NULL,

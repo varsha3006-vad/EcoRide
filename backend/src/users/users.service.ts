@@ -25,9 +25,18 @@ export class UsersService implements OnModuleDestroy {
 
   constructor() {
     if (process.env.DATABASE_URL) {
+      const dbUrl = process.env.DATABASE_URL;
+      const explicitSsl = process.env.DATABASE_SSL?.toLowerCase();
+      const useSsl =
+        explicitSsl === 'true'
+          ? true
+          : explicitSsl === 'false'
+            ? false
+            : dbUrl.includes('sslmode=require') || process.env.NODE_ENV === 'production';
+
       this.pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+        connectionString: dbUrl,
+        ssl: useSsl ? { rejectUnauthorized: false } : undefined,
       });
     }
   }
