@@ -50,7 +50,7 @@ services:
       - PORT=4000
       - DATABASE_URL=postgresql://postgres:ecoride_secure_password@db:5432/ecoride_enterprise?schema=public
       - REDIS_URL=redis://cache:6379
-      - JWT_SECRET=ecoride_jwt_secret_token_10293
+      - JWT_SECRET=${JWT_SECRET}
       - AZURE_TENANT_ID=your-azure-tenant-id
       - AZURE_CLIENT_ID=your-azure-client-id
       - AZURE_CLIENT_SECRET=your-azure-client-secret

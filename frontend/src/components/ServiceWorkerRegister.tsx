@@ -15,8 +15,8 @@ const urlBase64ToUint8Array = (base64String: string) => {
   return outputArray;
 };
 
-// VAPID Public Key
-const VAPID_PUBLIC_KEY = "BIvZxFD56q2yFyfqc-DWPUeduMsO_UwuCTB3_EzlQ4Yu_OYXiEXzdZRe4a8tYXdvXZwGb-kym8cDb7TrPEjdPV4";
+// VAPID Public Key (configured via NEXT_PUBLIC_VAPID_PUBLIC_KEY)
+const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
 
 export const formatSemanticVersion = (rawStr: string): string => {
   if (!rawStr) return "v1.0.0";
@@ -174,6 +174,11 @@ export default function ServiceWorkerRegister() {
             return;
           }
 
+          if (!VAPID_PUBLIC_KEY) {
+            alert("WebPush notifications are not configured (missing NEXT_PUBLIC_VAPID_PUBLIC_KEY).");
+            return;
+          }
+
           const subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
@@ -221,7 +226,7 @@ export default function ServiceWorkerRegister() {
         localStorage.setItem("ecoride_push_enabled", "true");
       }
 
-      if ((isPushEnabled || isGranted) && isGranted) {
+      if ((isPushEnabled || isGranted) && isGranted && VAPID_PUBLIC_KEY) {
         try {
           const registration = await navigator.serviceWorker.ready;
           let subscription = await registration.pushManager.getSubscription();

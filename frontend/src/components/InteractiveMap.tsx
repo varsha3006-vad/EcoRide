@@ -38,7 +38,6 @@ export default function InteractiveMap({
   const [distanceStr, setDistanceStr] = useState<string>("Calculating...");
   const [traffic, setTraffic] = useState<"Low" | "Medium" | "High">("Low");
   const [showTrafficLayer, setShowTrafficLayer] = useState(true);
-  const [liveSpeedKmh, setLiveSpeedKmh] = useState<number | null>(null);
   const [mapOrientationMode, setMapOrientationMode] = useState<"NORTH_UP" | "COURSE_UP">("NORTH_UP");
   const [mapHeading, setMapHeading] = useState<number>(0);
 
@@ -117,7 +116,7 @@ export default function InteractiveMap({
   const [currentCoords, setCurrentCoords] = useState<{lat: number, lng: number} | null>(null);
   const gpsMode = "Live GPS";
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "AIzaSyBfIUY_3TlArLC4BRriogce52erVVY80EI";
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
   const hasDetectedRef = useRef(false);
 
   const [isAutoCentering, setIsAutoCentering] = useState(true);
@@ -507,12 +506,6 @@ export default function InteractiveMap({
         lastLng = lng;
 
         const currentLatLng = new google.maps.LatLng(lat, lng);
-
-        // Extract real-time vehicle speed from hardware GPS sensors
-        const speedMps = position.coords.speed;
-        if (speedMps !== null && !isNaN(speedMps) && speedMps >= 0) {
-          setLiveSpeedKmh(Math.round(speedMps * 3.6));
-        }
 
         // Move car marker to actual live GPS position and rotate to heading
         if (carMarkerRef.current) {
@@ -933,13 +926,6 @@ export default function InteractiveMap({
           <span>{showTrafficLayer ? "Traffic Live" : "Traffic Off"}</span>
         </button>
 
-        {/* Real-Time Hardware Speedometer Badge (Driving mode) */}
-        {isDriving && (
-          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] font-black text-amber-400 font-mono shadow-md backdrop-blur-md animate-pulse">
-            <span>⚡</span>
-            <span>{liveSpeedKmh !== null ? `${liveSpeedKmh} km/h` : "0 km/h"}</span>
-          </div>
-        )}
       </div>
 
       {/* Floating Recenter Button on Left Side of Map */}
